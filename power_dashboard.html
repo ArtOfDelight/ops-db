@@ -16346,7 +16346,7 @@ function spScoresHtml() {
     <div class="sp-note">High / Low % = average of solo % and team %. Late = days late beyond the 15-min grace. Stock = recount mistakes on their shifts per 30 working days. Outlet maintenance = average outlet-visit checklist score on days they were rostered there. A metric with no data is left out and the rest are scaled to 100. Hover a cell for the breakdown.</div>`;
 }
 // ── 🧩 Skills: who can do what at an outlet (staff from its latest roster) ──
-const _sk = { outlet: 'RR', data: null, pending: {} };
+const _sk = { outlet: 'RR', data: null, dirty: new Set() };
 const SK_LV = ['Not yet', 'Learning', 'Can do', 'Expert'], SK_SH = ['–', 'L', 'C', 'E'];
 const SK_CSS = `<style>
   .sk-seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden}
@@ -16361,7 +16361,8 @@ const SK_CSS = `<style>
 </style>`;
 async function skRender(body) {
   body.innerHTML = `${SP_CSS}${SK_CSS}<div class="sp-wrap">${spTabsHtml()}<div class="tm-empty">Loading ${_sk.outlet} roster…</div></div>`;
-  try { _sk.data = await sfFetch(`/api/admin/staff-skills?outlet=${_sk.outlet}`); }
+  if (_sk.dirty.size && _sk.data && _sk.data.outlet === _sk.outlet) { skDraw(body); return; }  // keep unsaved marks
+  try { _sk.data = await sfFetch(`/api/admin/staff-skills?outlet=${_sk.outlet}`); _sk.dirty = new Set(); }
   catch (e) { body.innerHTML = `${SP_CSS}<div class="sp-wrap">${spTabsHtml()}${errBox(escHtml(e.message))}</div>`; return; }
   if (_currentPage === 'staffperf' && _sp.view === 'skills') skDraw(body);
 }
@@ -16375,23 +16376,29 @@ function skDraw(body) {
   const tot = `<tr><td><b>Can cover</b></td>${SK.map(s => { const n = d.staff.filter(p => lv(p.id, s.key) >= 2).length;
       return `<td style="color:${n <= 1 ? 'var(--red)' : 'var(--ink)'}"><b>${n}</b> / ${d.staff.length}</td>`; }).join('')}<td></td></tr>`;
   body.innerHTML = `${SP_CSS}${SK_CSS}<div class="sp-wrap">${spTabsHtml()}
-    <div class="sp-sub"><span>Outlet <select id="sk-outlet" onchange="_sk.outlet=this.value;skRender(document.getElementById('pageBody'))">${['RR', 'KOR'].map(o => `<option ${o === _sk.outlet ? 'selected' : ''}>${o}</option>`).join('')}</select></span>
-      <span>Staff on the ${escHtml(d.outlet)} roster in the last week / next week · tap – L C E to set a level · saves straight away</span><span id="sk-msg"></span></div>
+    <div class="sp-sub"><span>Outlet <select id="sk-outlet" onchange="_sk.outlet=this.value;_sk.dirty=new Set();skRender(document.getElementById('pageBody'))">${['RR', 'KOR'].map(o => `<option ${o === _sk.outlet ? 'selected' : ''}>${o}</option>`).join('')}</select></span>
+      <span>Staff on the ${escHtml(d.outlet)} roster in the last week / next week · tap – L C E to mark, then Save</span>
+      <span style="margin-left:auto;display:flex;gap:8px;align-items:center"><span id="sk-msg" class="sp-note">${_sk.dirty.size ? `<b style="color:var(--amber)">${_sk.dirty.size} staff not saved yet</b>` : 'All saved'}</span>
+      <button class="tm-btn" ${_sk.dirty.size ? '' : 'disabled'} onclick="skSaveAll()">💾 Save</button></span></div>
     <div class="sp-sec"><table class="sp-t">${head}${rows}${tot}</table></div>
     <div class="sp-note">Can cover = people at Can do or Expert. Red means one person or nobody can cover that skill.</div></div>`;
 }
-async function skSave(id) {
-  const x = _sk.data.skills[id] || {}, msg = document.getElementById('sk-msg');
-  if (msg) msg.textContent = 'Saving…';
-  try { await sfFetch(`/api/admin/staff-skills/${id}`, { method: 'PUT', body: JSON.stringify({ levels: x.levels || {}, note: x.note || '' }) }); if (msg) msg.textContent = 'Saved'; }
-  catch (e) { if (msg) msg.textContent = '⚠ Not saved: ' + e.message; }
+async function skSaveAll() {
+  const msg = document.getElementById('sk-msg'); if (msg) msg.textContent = 'Saving…';
+  for (const id of [..._sk.dirty]) {
+    const x = _sk.data.skills[id] || {};
+    try { await sfFetch(`/api/admin/staff-skills/${id}`, { method: 'PUT', body: JSON.stringify({ levels: x.levels || {}, note: x.note || '' }) }); _sk.dirty.delete(id); }
+    catch (e) { if (msg) msg.innerHTML = '<b style="color:var(--red)">⚠ Not saved: ' + escHtml(e.message) + '</b>'; return; }
+  }
+  skDraw(document.getElementById('pageBody'));
+  const m2 = document.getElementById('sk-msg'); if (m2) m2.innerHTML = '<b style="color:var(--green)">✓ Saved</b>';
 }
 function skSet(id, key, v) {
   const x = _sk.data.skills[id] = _sk.data.skills[id] || {};
   x.levels = { ...(x.levels || {}), [key]: v };
-  skDraw(document.getElementById('pageBody')); skSave(id);
+  _sk.dirty.add(id); skDraw(document.getElementById('pageBody'));
 }
-function skNote(id, val) { const x = _sk.data.skills[id] = _sk.data.skills[id] || {}; x.note = val.slice(0, 200); skSave(id); }
+function skNote(id, val) { const x = _sk.data.skills[id] = _sk.data.skills[id] || {}; x.note = val.slice(0, 200); _sk.dirty.add(id); skDraw(document.getElementById('pageBody')); }
 // Dine-in only: teams on the floor together (roster times), last 30 days
 function spTeamsHtml(ot) {
   if (!ot.teams || !ot.teams.length) return '';
