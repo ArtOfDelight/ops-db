@@ -16346,7 +16346,7 @@ function spScoresHtml() {
 // Dine-in only: teams on the floor together (roster times), last 30 days
 function spTeamsHtml(ot) {
   if (!ot.teams || !ot.teams.length) return '';
-  return `<div style="margin-top:10px"><div class="sp-note" style="margin-bottom:4px">Teams · last 30 days · Swiggy/Zomato orders handled</div>
+  return `<div style="margin-top:10px"><div class="sp-note" style="margin-bottom:4px">Teams · last 30 days · delivery + dine-in orders handled</div>
     ${ot.teams.map(t => `<div style="display:flex;gap:8px;padding:4px 0;border-top:1px solid var(--navy-3);font-size:12.5px">
       <span style="flex:1">${t.names.map(escHtml).join(' + ')}</span>
       <span class="sp-note" title="${t.days} days · ${t.hours} h · ${t.orders} orders">${t.hours}h</span>
