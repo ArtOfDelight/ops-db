@@ -16259,6 +16259,7 @@ function spTabsHtml() {
     <span style="flex:1"></span>
     <button class="sp-tab ${_sp.view === 'scores' ? 'on' : ''}" onclick="_sp.view='scores';spDraw(document.getElementById('pageBody'))">Scores</button>
     <button class="sp-tab ${_sp.view === 'cfg' ? 'on' : ''}" onclick="_sp.view='cfg';spDraw(document.getElementById('pageBody'))">⚙️ Thresholds</button>
+    <button class="sp-tab ${_sp.view === 'skills' ? 'on' : ''}" onclick="_sp.view='skills';spDraw(document.getElementById('pageBody'))">🧩 Skills</button>
   </div>`;
 }
 function spSeg(seg) {
@@ -16267,6 +16268,7 @@ function spSeg(seg) {
   spRender(document.getElementById('pageBody'));
 }
 function spDraw(body) {
+  if (_sp.view === 'skills') { skRender(body); return; }
   if (!_sp.data) return;
   body.innerHTML = `${SP_CSS}<div class="sp-wrap">${spTabsHtml()}${_sp.view === 'cfg' ? spCfgHtml() : spScoresHtml()}</div>`;
 }
@@ -16343,6 +16345,53 @@ function spScoresHtml() {
       ${fresh.length ? `<table class="sp-t">${head}${fresh.map(row).join('')}</table>` : '<div class="sp-note">No new staff.</div>'}</div>
     <div class="sp-note">High / Low % = average of solo % and team %. Late = days late beyond the 15-min grace. Stock = recount mistakes on their shifts per 30 working days. Outlet maintenance = average outlet-visit checklist score on days they were rostered there. A metric with no data is left out and the rest are scaled to 100. Hover a cell for the breakdown.</div>`;
 }
+// ── 🧩 Skills: who can do what at an outlet (staff from its latest roster) ──
+const _sk = { outlet: 'RR', data: null, pending: {} };
+const SK_LV = ['Not yet', 'Learning', 'Can do', 'Expert'], SK_SH = ['–', 'L', 'C', 'E'];
+const SK_CSS = `<style>
+  .sk-seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+  .sk-seg button{width:26px;height:28px;border:0;background:transparent;color:var(--ink-2);font-weight:600;font-size:12.5px;cursor:pointer;border-left:1px solid var(--border)}
+  .sk-seg button:first-child{border-left:0}
+  .sk-seg button.on.b0{background:var(--navy-3);color:var(--ink)}
+  .sk-seg button.on.b1{background:rgba(217,154,30,.25);color:var(--amber)}
+  .sk-seg button.on.b2{background:rgba(47,127,216,.25);color:#2f7fd8}
+  .sk-seg button.on.b3{background:rgba(30,158,90,.25);color:var(--green)}
+  .sk-l{font-size:11px;margin-top:3px;color:var(--ink-3)}
+  .sk-note{width:100%;min-width:140px;padding:5px 7px;border:1px solid var(--border);border-radius:7px;background:var(--navy-3);color:var(--ink);font-size:12.5px}
+</style>`;
+async function skRender(body) {
+  body.innerHTML = `${SP_CSS}${SK_CSS}<div class="sp-wrap">${spTabsHtml()}<div class="tm-empty">Loading ${_sk.outlet} roster…</div></div>`;
+  try { _sk.data = await sfFetch(`/api/admin/staff-skills?outlet=${_sk.outlet}`); }
+  catch (e) { body.innerHTML = `${SP_CSS}<div class="sp-wrap">${spTabsHtml()}${errBox(escHtml(e.message))}</div>`; return; }
+  if (_currentPage === 'staffperf' && _sp.view === 'skills') skDraw(body);
+}
+function skDraw(body) {
+  const d = _sk.data, SK = d.skills_list;
+  const lv = (id, k) => ((d.skills[id] || {}).levels || {})[k] || 0;
+  const head = `<tr><th>Staff</th>${SK.map(s => `<th>${escHtml(s.label)}<div class="sp-note" style="font-weight:400">${escHtml(s.hint)}</div></th>`).join('')}<th>Notes</th></tr>`;
+  const rows = d.staff.map(p => `<tr><td><b>${escHtml(p.name)}</b><div class="sp-note">${escHtml(p.id)}${p.joined ? ' · joined ' + escHtml(p.joined) : ''}</div></td>${SK.map(s => { const v = lv(p.id, s.key);
+      return `<td><div class="sk-seg">${SK_SH.map((t, i) => `<button type="button" class="b${i}${i === v ? ' on' : ''}" title="${SK_LV[i]}" onclick="skSet('${p.id}','${s.key}',${i})">${t}</button>`).join('')}</div><div class="sk-l">${SK_LV[v]}</div></td>`; }).join('')}
+    <td><input class="sk-note" value="${escHtml((d.skills[p.id] || {}).note || '')}" placeholder="e.g. trains others" onchange="skNote('${p.id}', this.value)"></td></tr>`).join('');
+  const tot = `<tr><td><b>Can cover</b></td>${SK.map(s => { const n = d.staff.filter(p => lv(p.id, s.key) >= 2).length;
+      return `<td style="color:${n <= 1 ? 'var(--red)' : 'var(--ink)'}"><b>${n}</b> / ${d.staff.length}</td>`; }).join('')}<td></td></tr>`;
+  body.innerHTML = `${SP_CSS}${SK_CSS}<div class="sp-wrap">${spTabsHtml()}
+    <div class="sp-sub"><span>Outlet <select id="sk-outlet" onchange="_sk.outlet=this.value;skRender(document.getElementById('pageBody'))">${['RR', 'KOR'].map(o => `<option ${o === _sk.outlet ? 'selected' : ''}>${o}</option>`).join('')}</select></span>
+      <span>Staff on the ${escHtml(d.outlet)} roster in the last week / next week · tap – L C E to set a level · saves straight away</span><span id="sk-msg"></span></div>
+    <div class="sp-sec"><table class="sp-t">${head}${rows}${tot}</table></div>
+    <div class="sp-note">Can cover = people at Can do or Expert. Red means one person or nobody can cover that skill.</div></div>`;
+}
+async function skSave(id) {
+  const x = _sk.data.skills[id] || {}, msg = document.getElementById('sk-msg');
+  if (msg) msg.textContent = 'Saving…';
+  try { await sfFetch(`/api/admin/staff-skills/${id}`, { method: 'PUT', body: JSON.stringify({ levels: x.levels || {}, note: x.note || '' }) }); if (msg) msg.textContent = 'Saved'; }
+  catch (e) { if (msg) msg.textContent = '⚠ Not saved: ' + e.message; }
+}
+function skSet(id, key, v) {
+  const x = _sk.data.skills[id] = _sk.data.skills[id] || {};
+  x.levels = { ...(x.levels || {}), [key]: v };
+  skDraw(document.getElementById('pageBody')); skSave(id);
+}
+function skNote(id, val) { const x = _sk.data.skills[id] = _sk.data.skills[id] || {}; x.note = val.slice(0, 200); skSave(id); }
 // Dine-in only: teams on the floor together (roster times), last 30 days
 function spTeamsHtml(ot) {
   if (!ot.teams || !ot.teams.length) return '';
