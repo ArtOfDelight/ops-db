@@ -16196,7 +16196,8 @@ function lsDraw(body) {
 }
 
 // ── 🏅 Staff Performance: 0–4 per metric × weight → /100 → A/B/C/D ──────────
-// Backend: /api/admin/staff-performance(+/config). Cloud only for now; dine-in later.
+// Backend: /api/admin/staff-performance(+/config)?segment=cloud|dinein. Dine-in (RR/KOR)
+// uses the same metrics as cloud; its cards also list the teams on the floor + orders handled.
 const _sp = { seg: 'cloud', view: 'scores', data: null, cfg: null };
 const SP_CSS = `<style>
   .sp-wrap{display:flex;flex-direction:column;gap:14px}
@@ -16253,12 +16254,17 @@ async function spRender(body) {
 }
 function spTabsHtml() {
   return `<div class="sp-tabs">
-    <button class="sp-tab ${_sp.seg === 'cloud' ? 'on' : ''}">☁️ Cloud</button>
-    <button class="sp-tab" disabled title="Coming soon">🍽️ Dine-in (soon)</button>
+    <button class="sp-tab ${_sp.seg === 'cloud' ? 'on' : ''}" onclick="spSeg('cloud')">☁️ Cloud</button>
+    <button class="sp-tab ${_sp.seg === 'dinein' ? 'on' : ''}" onclick="spSeg('dinein')">🍽️ Dine-in</button>
     <span style="flex:1"></span>
     <button class="sp-tab ${_sp.view === 'scores' ? 'on' : ''}" onclick="_sp.view='scores';spDraw(document.getElementById('pageBody'))">Scores</button>
     <button class="sp-tab ${_sp.view === 'cfg' ? 'on' : ''}" onclick="_sp.view='cfg';spDraw(document.getElementById('pageBody'))">⚙️ Thresholds</button>
   </div>`;
+}
+function spSeg(seg) {
+  if (_sp.seg === seg) return;
+  _sp.seg = seg; _sp.data = null; _sp.cfg = null;
+  spRender(document.getElementById('pageBody'));
 }
 function spDraw(body) {
   if (!_sp.data) return;
@@ -16310,6 +16316,7 @@ function spScoresHtml() {
         <span>${escHtml(r.name)}</span>
         <span class="sp-note" style="margin-left:auto">${r.is_new ? 'trainee · ' + r.days + 'd' : r.score.toFixed(0) + ' pts'}</span>
         <b style="min-width:26px;text-align:right">+${r.points}</b></div>`).join('')}</div>
+      ${spTeamsHtml(ot)}
     </div>`; }).join('');
   return `
     <div class="sp-sub"><span>Last 3 months · <b>${fmtD(d.start)} – ${fmtD(d.end)}</b></span>
@@ -16335,6 +16342,15 @@ function spScoresHtml() {
     <div class="sp-sec"><div class="sp-h"><span class="sp-tier sp-tN">N</span> New staff <span class="sp-note">under ${cfg.min_days} working days · tier on data so far, marked *</span></div>
       ${fresh.length ? `<table class="sp-t">${head}${fresh.map(row).join('')}</table>` : '<div class="sp-note">No new staff.</div>'}</div>
     <div class="sp-note">High / Low % = average of solo % and team %. Late = days late beyond the 15-min grace. Stock = recount mistakes on their shifts per 30 working days. Outlet maintenance = average outlet-visit checklist score on days they were rostered there. A metric with no data is left out and the rest are scaled to 100. Hover a cell for the breakdown.</div>`;
+}
+// Dine-in only: teams on the floor together (roster times), last 30 days
+function spTeamsHtml(ot) {
+  if (!ot.teams || !ot.teams.length) return '';
+  return `<div style="margin-top:10px"><div class="sp-note" style="margin-bottom:4px">Teams · last 30 days · Swiggy/Zomato orders handled</div>
+    ${ot.teams.map(t => `<div style="display:flex;gap:8px;padding:4px 0;border-top:1px solid var(--navy-3);font-size:12.5px">
+      <span style="flex:1">${t.names.map(escHtml).join(' + ')}</span>
+      <span class="sp-note" title="${t.days} days · ${t.hours} h · ${t.orders} orders">${t.hours}h</span>
+      <b title="orders per hour">${t.orders_per_hour}/h</b></div>`).join('')}</div>`;
 }
 function spTip(k, r) {
   const x = r.detail, p = v => v == null ? '—' : v.toFixed(2) + '%';
