@@ -16283,10 +16283,15 @@ function spScoresHtml() {
       ${rs.length ? `<table class="sp-t">${head}${rs.map(row).join('')}</table>` : '<div class="sp-note">Nobody in this tier.</div>'}</div>`;
   };
   const T = cfg.tiers;
-  // Outlet mix: current outlet × tier (new joinees counted as N)
+  // Outlet mix: where each person is rostered now (today → next 6 days) × tier
   const outlets = [...new Set(d.rows.map(r => r.outlet))].sort();
+  const TT = ['A', 'B', 'C', 'D', 'N'];
+  const tierOf = r => r.is_new ? 'N' : r.tier;
+  const cell = (rs, t) => { const n = rs.length;
+    return `<td style="vertical-align:top">${n ? `<div class="sp-tier sp-t${t}" style="width:30px;height:30px;line-height:30px;font-size:15px">${n}</div><div style="margin-top:4px;line-height:1.5">${rs.map(r => escHtml(r.name)).join('<br>')}</div>` : '<span class="sp-note">–</span>'}</td>`; };
   const mix = outlets.map(o => { const rs = d.rows.filter(r => r.outlet === o);
-    return `<tr><td><b>${escHtml(o)}</b></td>${['A', 'B', 'C', 'D'].map(t => `<td>${rs.filter(r => !r.is_new && r.tier === t).map(r => escHtml(r.name)).join(', ') || '—'}</td>`).join('')}<td>${rs.filter(r => r.is_new).map(r => escHtml(r.name) + ` (${r.tier})`).join(', ') || '—'}</td></tr>`; }).join('');
+    return `<tr><td style="vertical-align:top"><b style="font-size:15px">${escHtml(o)}</b><div class="sp-note">${rs.length} staff</div></td>${TT.map(t => cell(rs.filter(r => tierOf(r) === t), t)).join('')}</tr>`; }).join('')
+    + `<tr style="border-top:2px solid var(--border)"><td><b>Total</b></td>${TT.map(t => `<td><b>${d.rows.filter(r => tierOf(r) === t).length}</b></td>`).join('')}</tr>`;
   return `
     <div class="sp-sub"><span>Last 3 months · <b>${fmtD(d.start)} – ${fmtD(d.end)}</b></span>
       <span>Each metric scored 0–4 → points = score ÷ 4 × weight → total /100</span>
@@ -16296,14 +16301,14 @@ function spScoresHtml() {
       ${['A', 'B', 'C', 'D'].map(t => `<div class="sp-card"><div class="l"><span class="sp-tier sp-t${t}" style="width:20px;height:20px;line-height:20px;font-size:12px">${t}</span> Tier ${t}</div><div class="n">${cnt(t)}</div></div>`).join('')}
       <div class="sp-card"><div class="l"><span class="sp-tier sp-tN" style="width:20px;height:20px;line-height:20px;font-size:12px">N</span> New (&lt;${cfg.min_days} days)</div><div class="n">${fresh.length}</div></div>
     </div>
+    <div class="sp-sec"><div class="sp-h">🏬 Who is where <span class="sp-note">from the roster: outlet each person is rostered at this week · number = how many of each tier</span></div>
+      <table class="sp-t"><tr><th>Outlet</th><th><span class="sp-tier sp-tA">A</span></th><th><span class="sp-tier sp-tB">B</span></th><th><span class="sp-tier sp-tC">C</span></th><th><span class="sp-tier sp-tD">D</span></th><th><span class="sp-tier sp-tN">N</span> New</th></tr>${mix}</table></div>
     ${tierSec('A', `Score ${T.A}+`)}
     ${tierSec('B', `Score ${T.B}–${T.A - 0.1}`)}
     ${tierSec('C', `Score ${T.C}–${T.B - 0.1}`)}
     ${tierSec('D', `Score below ${T.C}`)}
     <div class="sp-sec"><div class="sp-h"><span class="sp-tier sp-tN">N</span> New staff <span class="sp-note">under ${cfg.min_days} working days · indicative tier from the data so far</span></div>
       ${fresh.length ? `<table class="sp-t">${head}${fresh.map(row).join('')}</table>` : '<div class="sp-note">No new staff.</div>'}</div>
-    <div class="sp-sec"><div class="sp-h">🏬 Outlet mix <span class="sp-note">by current rostered outlet</span></div>
-      <table class="sp-t"><tr><th>Outlet</th><th>A</th><th>B</th><th>C</th><th>D</th><th>New (indicative)</th></tr>${mix}</table></div>
     <div class="sp-note">High / Low % = average of solo % and team %. Late = days late beyond the 15-min grace. Stock = recount mistakes on their shifts per 30 working days. Outlet maintenance = average outlet-visit checklist score on days they were rostered there. A metric with no data is left out and the rest are scaled to 100. Hover a cell for the breakdown.</div>`;
 }
 function spTip(k, r) {
