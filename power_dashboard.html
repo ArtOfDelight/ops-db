@@ -16275,52 +16275,41 @@ function spScoresHtml() {
     <td>${escHtml(r.outlet)}</td><td>${r.days}</td>
     ${SP_ORDER.map(k => { const m = r.metrics[k]; const tip = spTip(k, r);
       return `<td title="${escHtml(tip)}">${m.score == null ? '<span class="sp-note">no data</span>' : `<span class="sp-s" style="background:${SP_SC_BG[m.score]}">${spFmt(k, m.value)} <small>→ ${m.score}</small></span>`}</td>`; }).join('')}
-    <td>${r.is_new ? '<span class="sp-note">—</span>' : `<b>${r.score.toFixed(1)}</b>`}</td>
-    <td><span class="sp-tier sp-t${r.is_new ? 'N' : r.tier}">${r.is_new ? 'N' : r.tier}</span></td></tr>`;
+    <td><b>${r.score.toFixed(1)}</b></td>
+    <td><span class="sp-tier sp-t${r.tier}" style="width:auto;min-width:26px;padding:0 4px">${r.tier}${r.is_new ? '*' : ''}</span></td></tr>`;
   const tierSec = (t, label) => {
     const rs = full.filter(r => r.tier === t);
     return `<div class="sp-sec"><div class="sp-h"><span class="sp-tier sp-t${t}">${t}</span> ${label} <span class="sp-note">${rs.length} staff</span></div>
       ${rs.length ? `<table class="sp-t">${head}${rs.map(row).join('')}</table>` : '<div class="sp-note">Nobody in this tier.</div>'}</div>`;
   };
   const T = cfg.tiers;
-  // Outlet cards: who is rostered where this week + hiring need vs the plan
-  // (team_size per outlet = `seniors` seniors + trainees).
-  const ST = cfg.staffing || { team_size: 3, seniors: 2, senior_tiers: ['A', 'B'], mid_after_days: 26 };
-  const outlets = [...new Set(d.rows.map(r => r.outlet))].sort();
-  const roleOf = r => !r.is_new ? (ST.senior_tiers.includes(r.tier) ? 'Senior' : 'Improve')
-    : (r.days >= ST.mid_after_days && r.score >= cfg.tiers.A ? 'Mid' : 'Trainee');
-  const ROLE = { Senior: ['#1e9e5a', 'Senior'], Mid: ['#2f7fd8', 'Mid'], Improve: ['#d04545', 'Needs work'], Trainee: ['#7a7f8c', 'Trainee'] };
-  const RO = ['Senior', 'Mid', 'Improve', 'Trainee'];
-  const tierOf = r => r.is_new ? 'N' : r.tier;
-  let needTotal = 0, seniorGapTotal = 0;
-  const mix = outlets.map(o => {
-    const rs = d.rows.filter(r => r.outlet === o).sort((x, y) => RO.indexOf(roleOf(x)) - RO.indexOf(roleOf(y)) || y.score - x.score);
-    const sen = rs.filter(r => roleOf(r) === 'Senior').length;
-    // Slots: `seniors` senior slots + (team_size - seniors) trainee slots.
-    // Mid / Needs work / Trainee all sit in non-senior slots.
-    const nonSen = rs.length - sen;
-    const traineeSlots = ST.team_size - ST.seniors;
-    const senGap = Math.max(0, ST.seniors - sen);
-    const traineeGap = Math.max(0, traineeSlots - nonSen);
-    const need = Math.max(0, ST.team_size - rs.length);
-    const extra = Math.max(0, nonSen - traineeSlots - senGap);
-    needTotal += need; seniorGapTotal += senGap;
-    const pill = (bg, fg, t) => `<div style="background:${bg};color:${fg};border-radius:8px;padding:6px 8px;font-weight:700;margin-bottom:5px;font-size:13px">${t}</div>`;
-    const slot = (have, want, label) => `<span style="display:inline-block;margin-right:10px">${label} <b style="color:${have >= want ? 'var(--green)' : 'var(--red)'}">${Math.min(have, 99)}/${want}</b></span>`;
-    let status = `<div style="font-size:12px;margin-bottom:6px">${slot(sen, ST.seniors, 'Senior')}${slot(nonSen, traineeSlots, 'Trainee/Mid')}</div>`;
-    if (!senGap && !traineeGap) status += pill('rgba(30,158,90,.16)', 'var(--green)', `✓ Meets plan (${ST.seniors} senior + ${traineeSlots} trainee)`);
-    if (senGap) status += pill('rgba(217,154,30,.18)', 'var(--amber)', `⭐ Need ${senGap} senior — move an A/B in or promote`);
-    if (need) status += pill('rgba(208,69,69,.18)', 'var(--red)', `🧑‍💼 Recruit ${need} trainee${need > 1 ? 's' : ''}`);
-    if (extra) status += pill('rgba(122,127,140,.18)', 'var(--ink-2)', `${extra} more than plan in non-senior slots`);
-    const senLine = '';
+  // Outlet cards: who is rostered where this week, outlet strength (sum of
+  // tier points) vs what its orders/day need, and trainee-alone shifts.
+  const tierOf = r => r.is_new ? r.tier + '*' : r.tier;
+  const fmtDay = iso => new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+  let shortTotal = 0, aloneTotal = 0, shortOutlets = 0;
+  const mix = (d.outlets || []).map(ot => {
+    const o = ot.outlet;
+    const rs = d.rows.filter(r => r.outlet === o).sort((x, y) => y.points - x.points || y.score - x.score);
+    shortTotal += ot.short; aloneTotal += ot.trainee_alone.length; if (ot.short) shortOutlets++;
+    const pct = Math.min(100, ot.need ? ot.strength * 100 / ot.need : 100);
+    const ok = ot.strength >= ot.need;
+    const col = ok ? 'var(--green)' : (pct >= 75 ? 'var(--amber)' : 'var(--red)');
+    const pill = (bg, fg, t) => `<div style="background:${bg};color:${fg};border-radius:8px;padding:6px 8px;font-weight:700;margin-top:6px;font-size:12.5px">${t}</div>`;
+    let msgs = ok ? pill('rgba(30,158,90,.16)', 'var(--green)', '✓ Strong enough for its orders')
+                  : pill('rgba(208,69,69,.16)', 'var(--red)', `Needs +${ot.short} points — add or swap in a ${ot.short >= 4 ? 'A' : ot.short >= 3 ? 'B' : 'C'}-level staff`);
+    if (ot.trainee_alone.length) msgs += pill('rgba(217,154,30,.18)', 'var(--amber)', `⚠ Trainee alone:<br>${ot.trainee_alone.map(x => `${fmtDay(x.date)} ${x.from}–${x.to} · ${escHtml(x.names)}`).join('<br>')}`);
     return `<div class="sp-card" style="padding:12px">
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="font-size:17px">${escHtml(o)}</b><span class="sp-note">${rs.length} staff</span></div>
-      ${status}${senLine}
-      ${rs.map(r => { const [c, l] = ROLE[roleOf(r)]; return `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--navy-3)">
-        <span class="sp-tier sp-t${tierOf(r)}" style="width:24px;height:24px;line-height:24px;font-size:12px">${tierOf(r)}</span>
+      <div style="display:flex;align-items:baseline;gap:8px"><b style="font-size:17px">${escHtml(o)}</b><span class="sp-note">${ot.orders_per_day} orders/day</span></div>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+        <span style="font-size:20px;font-weight:800;color:${col}">${ot.strength}</span><span class="sp-note">/ ${ot.need} needed</span></div>
+      <div style="height:6px;background:var(--navy-3);border-radius:3px;margin:4px 0 2px"><div style="height:6px;width:${pct}%;background:${col};border-radius:3px"></div></div>
+      ${msgs}
+      <div style="margin-top:8px">${rs.map(r => `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--navy-3)">
+        <span class="sp-tier sp-t${r.tier}" style="width:auto;min-width:24px;padding:0 4px;height:24px;line-height:24px;font-size:12px">${tierOf(r)}</span>
         <span>${escHtml(r.name)}</span>
-        <span style="margin-left:auto;font-size:11px;font-weight:700;color:${c}">${l}</span>
-        <span class="sp-note" style="min-width:52px;text-align:right">${r.is_new ? r.days + ' days' : r.score.toFixed(0) + ' pts'}</span></div>`; }).join('')}
+        <span class="sp-note" style="margin-left:auto">${r.is_new ? 'trainee · ' + r.days + 'd' : r.score.toFixed(0) + ' pts'}</span>
+        <b style="min-width:26px;text-align:right">+${r.points}</b></div>`).join('')}</div>
     </div>`; }).join('');
   return `
     <div class="sp-sub"><span>Last 3 months · <b>${fmtD(d.start)} – ${fmtD(d.end)}</b></span>
@@ -16331,18 +16320,19 @@ function spScoresHtml() {
       ${['A', 'B', 'C', 'D'].map(t => `<div class="sp-card"><div class="l"><span class="sp-tier sp-t${t}" style="width:20px;height:20px;line-height:20px;font-size:12px">${t}</span> Tier ${t}</div><div class="n">${cnt(t)}</div></div>`).join('')}
       <div class="sp-card"><div class="l"><span class="sp-tier sp-tN" style="width:20px;height:20px;line-height:20px;font-size:12px">N</span> New (&lt;${cfg.min_days} days)</div><div class="n">${fresh.length}</div></div>
     </div>
-    <div class="sp-sec"><div class="sp-h">🏬 Who is where <span class="sp-note">from this week's roster · plan per outlet: ${ST.team_size} staff = ${ST.seniors} senior + ${ST.team_size - ST.seniors} trainee</span></div>
+    <div class="sp-sec"><div class="sp-h">🏬 Outlets <span class="sp-note">from this week's roster · strength = sum of tier points vs what the outlet's orders/day need</span></div>
       <div class="sp-sum" style="margin-bottom:10px">
-        <div class="sp-card"><div class="l">Staff to recruit</div><div class="n" style="color:${needTotal ? 'var(--red)' : 'var(--green)'}">${needTotal}</div></div>
-        <div class="sp-card"><div class="l">Senior slots not filled</div><div class="n" style="color:${seniorGapTotal ? 'var(--amber)' : 'var(--green)'}">${seniorGapTotal}</div></div>
+        <div class="sp-card"><div class="l">Outlets short</div><div class="n" style="color:${shortOutlets ? 'var(--red)' : 'var(--green)'}">${shortOutlets}</div></div>
+        <div class="sp-card"><div class="l">Points missing in total</div><div class="n" style="color:${shortTotal ? 'var(--red)' : 'var(--green)'}">${shortTotal}</div></div>
+        <div class="sp-card"><div class="l">Trainee-alone shifts</div><div class="n" style="color:${aloneTotal ? 'var(--amber)' : 'var(--green)'}">${aloneTotal}</div></div>
       </div>
-      <div class="sp-note" style="margin-bottom:8px">Senior = ${ST.senior_tiers.join('/')} tier after 3 months · Mid = new joinee scoring A after ${ST.mid_after_days} working days · Trainee = other new joinees · Needs work = graded below ${ST.senior_tiers[ST.senior_tiers.length - 1]}</div>
+      <div class="sp-note" style="margin-bottom:8px">Points: A ${cfg.strength.points.A} · B ${cfg.strength.points.B} · C ${cfg.strength.points.C} · D ${cfg.strength.points.D} — trainees (*, under ${cfg.min_days} days, graded on data so far) A* ${cfg.strength.trainee_points.A} · B* ${cfg.strength.trainee_points.B} · C* ${cfg.strength.trainee_points.C} · D* ${cfg.strength.trainee_points.D}. Needed: ${cfg.strength.bands.map((b, i, arr) => `${b[0]}${arr[i + 1] ? '–' + arr[i + 1][0] : '+'} orders/day → ${b[1]}`).join(' · ')}</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px">${mix}</div></div>
     ${tierSec('A', `Score ${T.A}+`)}
     ${tierSec('B', `Score ${T.B}–${T.A - 0.1}`)}
     ${tierSec('C', `Score ${T.C}–${T.B - 0.1}`)}
     ${tierSec('D', `Score below ${T.C}`)}
-    <div class="sp-sec"><div class="sp-h"><span class="sp-tier sp-tN">N</span> New staff <span class="sp-note">under ${cfg.min_days} working days · not graded yet</span></div>
+    <div class="sp-sec"><div class="sp-h"><span class="sp-tier sp-tN">N</span> New staff <span class="sp-note">under ${cfg.min_days} working days · tier on data so far, marked *</span></div>
       ${fresh.length ? `<table class="sp-t">${head}${fresh.map(row).join('')}</table>` : '<div class="sp-note">No new staff.</div>'}</div>
     <div class="sp-note">High / Low % = average of solo % and team %. Late = days late beyond the 15-min grace. Stock = recount mistakes on their shifts per 30 working days. Outlet maintenance = average outlet-visit checklist score on days they were rostered there. A metric with no data is left out and the rest are scaled to 100. Hover a cell for the breakdown.</div>`;
 }
@@ -16378,13 +16368,13 @@ function spCfgHtml() {
         <label>Look back <input type="number" id="sp-win" value="${c.window_days}"> days</label>
         <label>New staff = fewer than <input type="number" id="sp-min" value="${c.min_days}"> working days</label>
       </div>
-      <div class="sp-h" style="margin-top:14px">Outlet staffing plan</div>
-      <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
-        <label>Staff per outlet <input type="number" id="sp-team" value="${c.staffing.team_size}"></label>
-        <label>of which seniors <input type="number" id="sp-sen" value="${c.staffing.seniors}"></label>
-        <label>Senior tiers ${['A', 'B', 'C'].map(t => `<input type="checkbox" id="sp-st-${t}" style="width:auto" ${c.staffing.senior_tiers.includes(t) ? 'checked' : ''}> ${t}`).join(' ')}</label>
-        <label>New → Mid after <input type="number" id="sp-mid" value="${c.staffing.mid_after_days}"> working days at A</label>
-      </div>
+      <div class="sp-h" style="margin-top:14px">Outlet strength</div>
+      <table class="sp-t" style="max-width:420px"><tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+        <tr><td>Points (3+ months)</td>${'ABCD'.split('').map(t => `<td><input type="number" step="any" id="spp-${t}" value="${c.strength.points[t]}"></td>`).join('')}</tr>
+        <tr><td>Trainee points (A* …)</td>${'ABCD'.split('').map(t => `<td><input type="number" step="any" id="sptp-${t}" value="${c.strength.trainee_points[t]}"></td>`).join('')}</tr></table>
+      <div class="sp-note" style="margin:10px 0 4px">Strength needed by orders/day (last 30 days)</div>
+      <table class="sp-t" style="max-width:320px"><tr><th>From orders/day</th><th>Needed</th></tr>
+        ${c.strength.bands.map((b, i) => `<tr><td><input type="number" step="any" id="spb-o-${i}" value="${b[0]}"></td><td><input type="number" step="any" id="spb-n-${i}" value="${b[1]}"></td></tr>`).join('')}</table>
     </div>
     <div style="display:flex;gap:8px;align-items:center">
       <button class="tm-btn" onclick="spSaveCfg()">💾 Save thresholds</button>
@@ -16401,8 +16391,8 @@ function spResetCfg() {
   SP_ORDER.forEach(k => { D.metrics[k].cuts.forEach((v, i) => document.getElementById(`spc-${k}-${i}`).value = v); document.getElementById('spw-' + k).value = D.metrics[k].weight; });
   ['A', 'B', 'C'].forEach(t => document.getElementById('spt-' + t).value = D.tiers[t]);
   document.getElementById('sp-win').value = D.window_days; document.getElementById('sp-min').value = D.min_days;
-  document.getElementById('sp-team').value = D.staffing.team_size; document.getElementById('sp-sen').value = D.staffing.seniors; document.getElementById('sp-mid').value = D.staffing.mid_after_days;
-  ['A', 'B', 'C'].forEach(t => document.getElementById('sp-st-' + t).checked = D.staffing.senior_tiers.includes(t));
+  'ABCD'.split('').forEach(t => { document.getElementById('spp-' + t).value = D.strength.points[t]; document.getElementById('sptp-' + t).value = D.strength.trainee_points[t]; });
+  D.strength.bands.forEach((b, i) => { const o = document.getElementById('spb-o-' + i), n = document.getElementById('spb-n-' + i); if (o) { o.value = b[0]; n.value = b[1]; } });
   spWeightSum(); document.getElementById('sp-msg').textContent = 'Defaults loaded — press Save to apply.';
 }
 async function spSaveCfg() {
@@ -16414,7 +16404,8 @@ async function spSaveCfg() {
     metrics[k] = { cuts, weight: num('spw-' + k) || 0 };
   }
   const body = { metrics, tiers: { A: num('spt-A'), B: num('spt-B'), C: num('spt-C') }, window_days: num('sp-win'), min_days: num('sp-min'),
-    staffing: { team_size: num('sp-team'), seniors: num('sp-sen'), mid_after_days: num('sp-mid'), senior_tiers: ['A', 'B', 'C'].filter(t => document.getElementById('sp-st-' + t).checked) } };
+    strength: { points: Object.fromEntries('ABCD'.split('').map(t => [t, num('spp-' + t)])), trainee_points: Object.fromEntries('ABCD'.split('').map(t => [t, num('sptp-' + t)])),
+      bands: _sp.cfg.config.strength.bands.map((_, i) => [num('spb-o-' + i), num('spb-n-' + i)]) } };
   const msg = document.getElementById('sp-msg'); msg.textContent = 'Saving…';
   try {
     await sfFetch(`/api/admin/staff-performance/config?segment=${_sp.seg}`, { method: 'PUT', body: JSON.stringify(body) });
