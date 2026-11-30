@@ -1340,6 +1340,9 @@ div[style*="overflow-x:auto"] table tbody tr:hover td:first-child { background: 
       <button class="sb-item" id="sbitem-scorecard" onclick="navTo('scorecard')">
         <span class="sb-icon">👥</span> Employee Dashboard
       </button>
+      <button class="sb-item" id="sbitem-staffperf" onclick="navTo('staffperf')">
+        <span class="sb-icon">🏅</span> Staff Performance
+      </button>
       <button class="sb-item" id="sbitem-ratings" onclick="navTo('ratings')">
         <span class="sb-icon">⭐</span> Outlet Performance
       </button>
@@ -1509,12 +1512,12 @@ function toggleSbGroup(name) {
 function navTo(page) {
   if (!_lsToken) { opsdbShowLogin(); return; }
   if (!opsdbCanSee(page)) { page = opsdbFirstPage(); if (!page) { pageBodyNoAccess(); return; } }
-  ['brief','appdownload','power','signin','scorecard','ratings','products','recon','rrrecon','roster','outlets','paidleaves','complaints','reviews','checklist','opsreview','customers','tokenhealth','incpayout','outletvisit','stafffeedback','kitchenextra','ownlyanalytics','comments','broadcast','expansion','tasks','travelappr','salaryflags','salaries','livesalary','referrals','advances','cashfree','accounting','production','access','pestcontrol','orderaudit','ristaprices','catalogue','missinginfo','checklisteditor','housemade','technicians','tshirts','van','decisions'].forEach(id => {
+  ['brief','appdownload','power','signin','scorecard','staffperf','ratings','products','recon','rrrecon','roster','outlets','paidleaves','complaints','reviews','checklist','opsreview','customers','tokenhealth','incpayout','outletvisit','stafffeedback','kitchenextra','ownlyanalytics','comments','broadcast','expansion','tasks','travelappr','salaryflags','salaries','livesalary','referrals','advances','cashfree','accounting','production','access','pestcontrol','orderaudit','ristaprices','catalogue','missinginfo','checklisteditor','housemade','technicians','tshirts','van','decisions'].forEach(id => {
     const btn = document.getElementById('sbitem-' + id);
     if (btn) btn.classList.toggle('active', id === page);
   });
-  const titles = { appdownload: '📲 App Download', ownlyanalytics: '📈 Ownly Analytics', kitchenextra: '⏱️ Extra Hours', brief: '📋 Daily Brief', power: '⚡ Power Status', signin: '🕐 Attendance Report', scorecard: '👥 Employee Dashboard', ratings: '⭐ Outlet Performance', products: '🍽️ Product Rankings', recon: '💰 Daily Recon', rrrecon: '🏦 RR Reconciliation', roster: '🍳 Roster', outlets: '🏬 Outlets & Managers', paidleaves: '🌴 Paid Leaves', complaints: '🚫 Denied IGCCs', reviews: '📝 Reviews & AI Summary', checklist: '✅ Checklist Status', opsreview: '🗒️ Daily Review Status', customers: '👤 New vs Repeat Customers', tokenhealth: '🔑 Token Health', incpayout: '🏧 Incentive Payout', travelappr: '🛺 Travel Approvals', salaryflags: '🚩 Salary Flags', salaries: '💵 Salaries', livesalary: '💰 Live Salary', referrals: '🤝 Referral Payments', advances: '💳 Advances', outletvisit: '🏪 Outlet Visit Report', stafffeedback: '💬 Staff Feedback', comments: '💬 Dashboard Comments', broadcast: '📣 Broadcast', expansion: '🚀 Expansion', tasks: '🗂️ Task Manager', access: '🔐 Access', accounting: '📒 Accounting Dashboard', production: '🏭 Supply Chain Dashboard', pestcontrol: '🐜 Pest Control', orderaudit: '📦 Order Audit', ristaprices: '🏷️ Price Changes', catalogue: '🖼️ Catalogue', tshirts: '👕 Staff T-Shirts', van: '🚐 Van Tracker', missinginfo: '🪪 Missing Staff Info', checklisteditor: '📝 Checklist Editor', housemade: '🏭 Housemade Tracker', technicians: '📞 Technicians', decisions: '⚖️ Decision Log' };
-  const groupOf = { scorecard:'performance', ratings:'performance', products:'performance', reviews:'performance', customers:'performance', ownlyanalytics:'performance', recon:'finance', rrrecon:'finance', tokenhealth:'finance', incpayout:'finance', travelappr:'finance', salaryflags:'finance', salaries:'finance', livesalary:'finance', referrals:'finance', advances:'finance', roster:'operations', checklist:'operations', checklisteditor:'operations', housemade:'operations', technicians:'operations', opsreview:'operations', outletvisit:'operations', kitchenextra:'operations', pestcontrol:'operations', orderaudit:'operations', ristaprices:'operations', outlets:'management', paidleaves:'management', complaints:'management', comments:'management', broadcast:'management', expansion:'management', catalogue:'management', tshirts:'management', van:'operations', missinginfo:'management' };
+  const titles = { appdownload: '📲 App Download', ownlyanalytics: '📈 Ownly Analytics', kitchenextra: '⏱️ Extra Hours', brief: '📋 Daily Brief', power: '⚡ Power Status', signin: '🕐 Attendance Report', scorecard: '👥 Employee Dashboard', staffperf: '🏅 Staff Performance', ratings: '⭐ Outlet Performance', products: '🍽️ Product Rankings', recon: '💰 Daily Recon', rrrecon: '🏦 RR Reconciliation', roster: '🍳 Roster', outlets: '🏬 Outlets & Managers', paidleaves: '🌴 Paid Leaves', complaints: '🚫 Denied IGCCs', reviews: '📝 Reviews & AI Summary', checklist: '✅ Checklist Status', opsreview: '🗒️ Daily Review Status', customers: '👤 New vs Repeat Customers', tokenhealth: '🔑 Token Health', incpayout: '🏧 Incentive Payout', travelappr: '🛺 Travel Approvals', salaryflags: '🚩 Salary Flags', salaries: '💵 Salaries', livesalary: '💰 Live Salary', referrals: '🤝 Referral Payments', advances: '💳 Advances', outletvisit: '🏪 Outlet Visit Report', stafffeedback: '💬 Staff Feedback', comments: '💬 Dashboard Comments', broadcast: '📣 Broadcast', expansion: '🚀 Expansion', tasks: '🗂️ Task Manager', access: '🔐 Access', accounting: '📒 Accounting Dashboard', production: '🏭 Supply Chain Dashboard', pestcontrol: '🐜 Pest Control', orderaudit: '📦 Order Audit', ristaprices: '🏷️ Price Changes', catalogue: '🖼️ Catalogue', tshirts: '👕 Staff T-Shirts', van: '🚐 Van Tracker', missinginfo: '🪪 Missing Staff Info', checklisteditor: '📝 Checklist Editor', housemade: '🏭 Housemade Tracker', technicians: '📞 Technicians', decisions: '⚖️ Decision Log' };
+  const groupOf = { scorecard:'performance', staffperf:'performance', ratings:'performance', products:'performance', reviews:'performance', customers:'performance', ownlyanalytics:'performance', recon:'finance', rrrecon:'finance', tokenhealth:'finance', incpayout:'finance', travelappr:'finance', salaryflags:'finance', salaries:'finance', livesalary:'finance', referrals:'finance', advances:'finance', roster:'operations', checklist:'operations', checklisteditor:'operations', housemade:'operations', technicians:'operations', opsreview:'operations', outletvisit:'operations', kitchenextra:'operations', pestcontrol:'operations', orderaudit:'operations', ristaprices:'operations', outlets:'management', paidleaves:'management', complaints:'management', comments:'management', broadcast:'management', expansion:'management', catalogue:'management', tshirts:'management', van:'operations', missinginfo:'management' };
   if (groupOf[page]) {
     const g = document.getElementById('sbgroup-' + groupOf[page]);
     if (g) g.classList.add('open');
@@ -1557,6 +1560,7 @@ function navTo(page) {
   if (page === 'salaryflags') renderSalaryFlagsPage();
   if (page === 'salaries')    renderSalariesPage();
   if (page === 'livesalary')  lsRender(document.getElementById('pageBody'));
+  if (page === 'staffperf')   spRender(document.getElementById('pageBody'));
   if (page === 'referrals')   renderReferralsPage();
   if (page === 'advances')    renderAdvancesPage();
   if (page === 'cashfree')    renderCashfreePage();
@@ -16189,6 +16193,185 @@ function lsDraw(body) {
       </div>
     </div>
   </div>`;
+}
+
+// ── 🏅 Staff Performance: 0–4 per metric × weight → /100 → A/B/C/D ──────────
+// Backend: /api/admin/staff-performance(+/config). Cloud only for now; dine-in later.
+const _sp = { seg: 'cloud', view: 'scores', data: null, cfg: null };
+const SP_CSS = `<style>
+  .sp-wrap{display:flex;flex-direction:column;gap:14px}
+  .sp-tabs{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .sp-tab{padding:6px 14px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--ink-2);cursor:pointer;font-size:13px}
+  .sp-tab.on{background:var(--info);border-color:var(--info);color:#fff}
+  .sp-tab:disabled{opacity:.45;cursor:default}
+  .sp-sub{font-size:13px;color:var(--ink-2);display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  .sp-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+  .sp-card{background:var(--navy-2);border:1px solid var(--border);border-radius:12px;padding:12px 14px}
+  .sp-card .n{font-size:24px;font-weight:700}
+  .sp-card .l{font-size:12px;color:var(--ink-2)}
+  .sp-sec{background:var(--navy-2);border:1px solid var(--border);border-radius:12px;padding:12px 14px;overflow-x:auto}
+  .sp-h{font-weight:700;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+  .sp-t{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+  .sp-t th{font-weight:500;color:var(--ink-2);text-align:center;padding:6px;border-bottom:1px solid var(--border);white-space:nowrap}
+  .sp-t td{padding:6px;text-align:center;border-bottom:1px solid var(--navy-3);white-space:nowrap}
+  .sp-t th:first-child,.sp-t td:first-child{text-align:left}
+  .sp-t tr:last-child td{border-bottom:0}
+  .sp-s{display:inline-block;min-width:44px;padding:2px 6px;border-radius:6px;font-weight:600}
+  .sp-s small{font-weight:400;opacity:.8}
+  .sp-tier{display:inline-block;width:26px;height:26px;line-height:26px;border-radius:7px;font-weight:800;color:#fff;text-align:center}
+  .sp-tA{background:#1e9e5a}.sp-tB{background:#2f7fd8}.sp-tC{background:#d99a1e}.sp-tD{background:#d04545}.sp-tN{background:#7a7f8c}
+  .sp-cfg input{width:64px;padding:5px 6px;border-radius:6px;border:1px solid var(--border);background:var(--navy-3);color:var(--ink);text-align:center;font-size:13px}
+  .sp-note{font-size:12px;color:var(--ink-3)}
+</style>`;
+const SP_ORDER = ['high', 'low', 'late', 'stock', 'maint'];
+const SP_SC_BG = ['rgba(208,69,69,.22)', 'rgba(230,130,40,.22)', 'rgba(217,154,30,.22)', 'rgba(47,127,216,.22)', 'rgba(30,158,90,.24)'];
+function spFmt(k, v) {
+  if (v == null) return '—';
+  if (k === 'late') return String(Math.round(v));
+  if (k === 'maint') return v.toFixed(1) + '%';
+  if (k === 'stock') return v.toFixed(1);
+  return v.toFixed(2) + '%';
+}
+function spCutText(m) {
+  const op = m.dir === 'high' ? '≥' : '≤';
+  return m.cuts.map((c, i) => `${4 - i}: ${op}${c}`).join(' · ') + ' · else 0';
+}
+async function spRender(body) {
+  if (!_lsToken) { renderSigninLogin(body); return; }
+  body.innerHTML = `${SP_CSS}<div class="sp-wrap">${spTabsHtml()}<div class="tm-empty">Calculating last 3 months… (first load can take ~30s)</div></div>`;
+  try {
+    const [d, c] = await Promise.all([
+      sfFetch(`/api/admin/staff-performance?segment=${_sp.seg}`),
+      sfFetch(`/api/admin/staff-performance/config?segment=${_sp.seg}`),
+    ]);
+    _sp.data = d; _sp.cfg = c;
+  } catch (e) {
+    if (_currentPage === 'staffperf') body.innerHTML = SP_CSS + `<div class="sp-wrap">${spTabsHtml()}${errBox(escHtml(e.message))}</div>`;
+    return;
+  }
+  if (_currentPage === 'staffperf') spDraw(body);
+}
+function spTabsHtml() {
+  return `<div class="sp-tabs">
+    <button class="sp-tab ${_sp.seg === 'cloud' ? 'on' : ''}">☁️ Cloud</button>
+    <button class="sp-tab" disabled title="Coming soon">🍽️ Dine-in (soon)</button>
+    <span style="flex:1"></span>
+    <button class="sp-tab ${_sp.view === 'scores' ? 'on' : ''}" onclick="_sp.view='scores';spDraw(document.getElementById('pageBody'))">Scores</button>
+    <button class="sp-tab ${_sp.view === 'cfg' ? 'on' : ''}" onclick="_sp.view='cfg';spDraw(document.getElementById('pageBody'))">⚙️ Thresholds</button>
+  </div>`;
+}
+function spDraw(body) {
+  if (!_sp.data) return;
+  body.innerHTML = `${SP_CSS}<div class="sp-wrap">${spTabsHtml()}${_sp.view === 'cfg' ? spCfgHtml() : spScoresHtml()}</div>`;
+}
+function spScoresHtml() {
+  const d = _sp.data, cfg = d.config, M = cfg.metrics;
+  const fmtD = s => new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  const full = d.rows.filter(r => !r.is_new), fresh = d.rows.filter(r => r.is_new);
+  const cnt = t => full.filter(r => r.tier === t).length;
+  const head = `<tr><th>Staff</th><th>Outlet</th><th>Days</th>${SP_ORDER.map(k => `<th title="${escHtml(spCutText(M[k]))}">${escHtml(M[k].label)}<br><span class="sp-note">wt ${M[k].weight}</span></th>`).join('')}<th>Score</th><th>Tier</th></tr>`;
+  const row = r => `<tr>
+    <td><b>${escHtml(r.name)}</b> <span class="sp-note">${escHtml(r.employee_id)}</span></td>
+    <td>${escHtml(r.outlet)}</td><td>${r.days}</td>
+    ${SP_ORDER.map(k => { const m = r.metrics[k]; const tip = spTip(k, r);
+      return `<td title="${escHtml(tip)}">${m.score == null ? '<span class="sp-note">no data</span>' : `<span class="sp-s" style="background:${SP_SC_BG[m.score]}">${spFmt(k, m.value)} <small>→ ${m.score}</small></span>`}</td>`; }).join('')}
+    <td><b>${r.score.toFixed(1)}</b></td>
+    <td><span class="sp-tier sp-t${r.tier}">${r.tier}</span></td></tr>`;
+  const tierSec = (t, label) => {
+    const rs = full.filter(r => r.tier === t);
+    return `<div class="sp-sec"><div class="sp-h"><span class="sp-tier sp-t${t}">${t}</span> ${label} <span class="sp-note">${rs.length} staff</span></div>
+      ${rs.length ? `<table class="sp-t">${head}${rs.map(row).join('')}</table>` : '<div class="sp-note">Nobody in this tier.</div>'}</div>`;
+  };
+  const T = cfg.tiers;
+  // Outlet mix: current outlet × tier (new joinees counted as N)
+  const outlets = [...new Set(d.rows.map(r => r.outlet))].sort();
+  const mix = outlets.map(o => { const rs = d.rows.filter(r => r.outlet === o);
+    return `<tr><td><b>${escHtml(o)}</b></td>${['A', 'B', 'C', 'D'].map(t => `<td>${rs.filter(r => !r.is_new && r.tier === t).map(r => escHtml(r.name)).join(', ') || '—'}</td>`).join('')}<td>${rs.filter(r => r.is_new).map(r => escHtml(r.name) + ` (${r.tier})`).join(', ') || '—'}</td></tr>`; }).join('');
+  return `
+    <div class="sp-sub"><span>Last 3 months · <b>${fmtD(d.start)} – ${fmtD(d.end)}</b></span>
+      <span>Each metric scored 0–4 → points = score ÷ 4 × weight → total /100</span>
+      <span>A ≥${T.A} · B ${T.B}–${T.A - 0.1} · C ${T.C}–${T.B - 0.1} · D &lt;${T.C}</span>
+      <button class="tm-btn ghost" style="margin-left:auto" onclick="spRender(document.getElementById('pageBody'))">↻ Refresh</button></div>
+    <div class="sp-sum">
+      ${['A', 'B', 'C', 'D'].map(t => `<div class="sp-card"><div class="l"><span class="sp-tier sp-t${t}" style="width:20px;height:20px;line-height:20px;font-size:12px">${t}</span> Tier ${t}</div><div class="n">${cnt(t)}</div></div>`).join('')}
+      <div class="sp-card"><div class="l"><span class="sp-tier sp-tN" style="width:20px;height:20px;line-height:20px;font-size:12px">N</span> New (&lt;${cfg.min_days} days)</div><div class="n">${fresh.length}</div></div>
+    </div>
+    ${tierSec('A', `Score ${T.A}+`)}
+    ${tierSec('B', `Score ${T.B}–${T.A - 0.1}`)}
+    ${tierSec('C', `Score ${T.C}–${T.B - 0.1}`)}
+    ${tierSec('D', `Score below ${T.C}`)}
+    <div class="sp-sec"><div class="sp-h"><span class="sp-tier sp-tN">N</span> New staff <span class="sp-note">under ${cfg.min_days} working days · indicative tier from the data so far</span></div>
+      ${fresh.length ? `<table class="sp-t">${head}${fresh.map(row).join('')}</table>` : '<div class="sp-note">No new staff.</div>'}</div>
+    <div class="sp-sec"><div class="sp-h">🏬 Outlet mix <span class="sp-note">by current rostered outlet</span></div>
+      <table class="sp-t"><tr><th>Outlet</th><th>A</th><th>B</th><th>C</th><th>D</th><th>New (indicative)</th></tr>${mix}</table></div>
+    <div class="sp-note">High / Low % = average of solo % and team %. Late = days late beyond the 15-min grace. Stock = recount mistakes on their shifts per 30 working days. Outlet maintenance = average outlet-visit checklist score on days they were rostered there. A metric with no data is left out and the rest are scaled to 100. Hover a cell for the breakdown.</div>`;
+}
+function spTip(k, r) {
+  const x = r.detail, p = v => v == null ? '—' : v.toFixed(2) + '%';
+  if (k === 'high') return `Solo ${p(x.solo_high)} · Team ${p(x.team_high)} · ${r.solo_orders} solo / ${r.orders} orders`;
+  if (k === 'low') return `Solo ${p(x.solo_low)} · Team ${p(x.team_low)}`;
+  if (k === 'stock') return `${x.stock_count} recount mistakes in ${r.days} days`;
+  if (k === 'maint') return `${x.maint_visits} outlet visits on their days · ${x.maint_tags} checklist misses tagged to them`;
+  return `${r.metrics.late.value ?? 0} late days`;
+}
+function spCfgHtml() {
+  const c = _sp.cfg.config, M = c.metrics;
+  const total = SP_ORDER.reduce((s, k) => s + Number(M[k].weight), 0);
+  const rows = SP_ORDER.map(k => `<tr>
+    <td><b>${escHtml(M[k].label)}</b><div class="sp-note">${M[k].dir === 'high' ? 'higher is better (≥)' : 'lower is better (≤)'}</div></td>
+    ${[0, 1, 2, 3].map(i => `<td><input type="number" step="any" id="spc-${k}-${i}" value="${M[k].cuts[i]}"></td>`).join('')}
+    <td class="sp-note">else 0</td>
+    <td><input type="number" step="any" id="spw-${k}" value="${M[k].weight}" oninput="spWeightSum()"></td></tr>`).join('');
+  return `<div class="sp-sec sp-cfg">
+      <div class="sp-h">Metric bands (score 4 → 1)</div>
+      <table class="sp-t"><tr><th>Metric</th><th>4 pts</th><th>3 pts</th><th>2 pts</th><th>1 pt</th><th>0 pts</th><th>Weight</th></tr>${rows}
+        <tr><td colspan="6" style="text-align:right"><b>Total weight</b></td><td><b id="spw-sum">${total}</b></td></tr></table>
+    </div>
+    <div class="sp-sec sp-cfg">
+      <div class="sp-h">Tier brackets (total score out of 100)</div>
+      <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
+        ${['A', 'B', 'C'].map(t => `<label><span class="sp-tier sp-t${t}">${t}</span> from <input type="number" step="any" id="spt-${t}" value="${c.tiers[t]}"></label>`).join('')}
+        <label><span class="sp-tier sp-tD">D</span> below C</label>
+      </div>
+      <div class="sp-h" style="margin-top:14px">Window</div>
+      <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
+        <label>Look back <input type="number" id="sp-win" value="${c.window_days}"> days</label>
+        <label>New staff = fewer than <input type="number" id="sp-min" value="${c.min_days}"> working days</label>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button class="tm-btn" onclick="spSaveCfg()">💾 Save thresholds</button>
+      <button class="tm-btn ghost" onclick="spResetCfg()">Reset to defaults</button>
+      <span id="sp-msg" class="sp-note"></span>
+    </div>`;
+}
+function spWeightSum() {
+  const s = SP_ORDER.reduce((a, k) => a + (parseFloat(document.getElementById('spw-' + k).value) || 0), 0);
+  const el = document.getElementById('spw-sum'); el.textContent = s; el.style.color = s === 100 ? '' : 'var(--red)';
+}
+function spResetCfg() {
+  const D = _sp.cfg.defaults;
+  SP_ORDER.forEach(k => { D.metrics[k].cuts.forEach((v, i) => document.getElementById(`spc-${k}-${i}`).value = v); document.getElementById('spw-' + k).value = D.metrics[k].weight; });
+  ['A', 'B', 'C'].forEach(t => document.getElementById('spt-' + t).value = D.tiers[t]);
+  document.getElementById('sp-win').value = D.window_days; document.getElementById('sp-min').value = D.min_days;
+  spWeightSum(); document.getElementById('sp-msg').textContent = 'Defaults loaded — press Save to apply.';
+}
+async function spSaveCfg() {
+  const num = id => parseFloat(document.getElementById(id).value);
+  const metrics = {};
+  for (const k of SP_ORDER) {
+    const cuts = [0, 1, 2, 3].map(i => num(`spc-${k}-${i}`));
+    if (cuts.some(isNaN)) { document.getElementById('sp-msg').textContent = 'Fill every cutoff.'; return; }
+    metrics[k] = { cuts, weight: num('spw-' + k) || 0 };
+  }
+  const body = { metrics, tiers: { A: num('spt-A'), B: num('spt-B'), C: num('spt-C') }, window_days: num('sp-win'), min_days: num('sp-min') };
+  const msg = document.getElementById('sp-msg'); msg.textContent = 'Saving…';
+  try {
+    await sfFetch(`/api/admin/staff-performance/config?segment=${_sp.seg}`, { method: 'PUT', body: JSON.stringify(body) });
+    msg.textContent = 'Saved. Recalculating…';
+    _sp.view = 'scores';
+    spRender(document.getElementById('pageBody'));
+  } catch (e) { msg.textContent = '⚠ ' + e.message; }
 }
 
 // Automatic tasks: one per issue type, outlets as subtasks; Done when all are ticked.
