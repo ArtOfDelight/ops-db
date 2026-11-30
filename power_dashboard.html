@@ -16325,7 +16325,7 @@ function spScoresHtml() {
       <button class="tm-btn ghost" style="margin-left:auto" onclick="spRender(document.getElementById('pageBody'))">↻ Refresh</button></div>
     <div class="sp-sum">
       ${['A', 'B', 'C', 'D'].map(t => `<div class="sp-card"><div class="l"><span class="sp-tier sp-t${t}" style="width:20px;height:20px;line-height:20px;font-size:12px">${t}</span> Tier ${t}</div><div class="n">${cnt(t)}</div></div>`).join('')}
-      <div class="sp-card"><div class="l"><span class="sp-tier sp-tN" style="width:20px;height:20px;line-height:20px;font-size:12px">N</span> New (&lt;${cfg.min_days} days)</div><div class="n">${fresh.length}</div></div>
+      <div class="sp-card"><div class="l"><span class="sp-tier sp-tN" style="width:20px;height:20px;line-height:20px;font-size:12px">N</span> New (joined &lt;3 months)</div><div class="n">${fresh.length}</div></div>
     </div>
     <div class="sp-sec"><div class="sp-h">🏬 Outlets <span class="sp-note">from this week's roster · strength = sum of tier points vs what the outlet's orders/day need</span></div>
       <div class="sp-sum" style="margin-bottom:10px">
@@ -16333,13 +16333,13 @@ function spScoresHtml() {
         <div class="sp-card"><div class="l">Points missing in total</div><div class="n" style="color:${shortTotal ? 'var(--red)' : 'var(--green)'}">${shortTotal}</div></div>
         <div class="sp-card"><div class="l">Trainee-alone shifts</div><div class="n" style="color:${aloneTotal ? 'var(--amber)' : 'var(--green)'}">${aloneTotal}</div></div>
       </div>
-      <div class="sp-note" style="margin-bottom:8px">Points: A ${cfg.strength.points.A} · B ${cfg.strength.points.B} · C ${cfg.strength.points.C} · D ${cfg.strength.points.D} — trainees (*, under ${cfg.min_days} days, graded on data so far) A* ${cfg.strength.trainee_points.A} · B* ${cfg.strength.trainee_points.B} · C* ${cfg.strength.trainee_points.C} · D* ${cfg.strength.trainee_points.D}. Needed: ${cfg.strength.bands.map((b, i, arr) => `${b[0]}${arr[i + 1] ? '–' + arr[i + 1][0] : '+'} orders/day → ${b[1]}`).join(' · ')}</div>
+      <div class="sp-note" style="margin-bottom:8px">Points: A ${cfg.strength.points.A} · B ${cfg.strength.points.B} · C ${cfg.strength.points.C} · D ${cfg.strength.points.D} — trainees (*, joined in the last ${cfg.window_days} days, graded on data so far) A* ${cfg.strength.trainee_points.A} · B* ${cfg.strength.trainee_points.B} · C* ${cfg.strength.trainee_points.C} · D* ${cfg.strength.trainee_points.D}. Needed: ${cfg.strength.bands.map((b, i, arr) => `${b[0]}${arr[i + 1] ? '–' + arr[i + 1][0] : '+'} orders/day → ${b[1]}`).join(' · ')}</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px">${mix}</div></div>
     ${tierSec('A', `Score ${T.A}+`)}
     ${tierSec('B', `Score ${T.B}–${T.A - 0.1}`)}
     ${tierSec('C', `Score ${T.C}–${T.B - 0.1}`)}
     ${tierSec('D', `Score below ${T.C}`)}
-    <div class="sp-sec"><div class="sp-h"><span class="sp-tier sp-tN">N</span> New staff <span class="sp-note">under ${cfg.min_days} working days · tier on data so far, marked *</span></div>
+    <div class="sp-sec"><div class="sp-h"><span class="sp-tier sp-tN">N</span> New staff <span class="sp-note">joined in the last ${cfg.window_days} days · tier on data so far, marked *</span></div>
       ${fresh.length ? `<table class="sp-t">${head}${fresh.map(row).join('')}</table>` : '<div class="sp-note">No new staff.</div>'}</div>
     <div class="sp-note">High / Low % = average of solo % and team %. Late = days late beyond the 15-min grace. Stock = recount mistakes on their shifts per 30 working days. Outlet maintenance = average outlet-visit checklist score on days they were rostered there. A metric with no data is left out and the rest are scaled to 100. Hover a cell for the breakdown.</div>`;
 }
@@ -16382,7 +16382,7 @@ function spCfgHtml() {
       <div class="sp-h" style="margin-top:14px">Window</div>
       <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
         <label>Look back <input type="number" id="sp-win" value="${c.window_days}"> days</label>
-        <label>New staff = fewer than <input type="number" id="sp-min" value="${c.min_days}"> working days</label>
+        <label>If joining date is missing: new = fewer than <input type="number" id="sp-min" value="${c.min_days}"> working days</label>
       </div>
       <div class="sp-h" style="margin-top:14px">Outlet strength</div>
       <table class="sp-t" style="max-width:420px"><tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
