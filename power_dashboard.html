@@ -16296,12 +16296,23 @@ function spScoresHtml() {
   const mix = outlets.map(o => {
     const rs = d.rows.filter(r => r.outlet === o).sort((x, y) => RO.indexOf(roleOf(x)) - RO.indexOf(roleOf(y)) || y.score - x.score);
     const sen = rs.filter(r => roleOf(r) === 'Senior').length;
-    const need = Math.max(0, ST.team_size - rs.length);
+    // Slots: `seniors` senior slots + (team_size - seniors) trainee slots.
+    // Mid / Needs work / Trainee all sit in non-senior slots.
+    const nonSen = rs.length - sen;
+    const traineeSlots = ST.team_size - ST.seniors;
     const senGap = Math.max(0, ST.seniors - sen);
+    const traineeGap = Math.max(0, traineeSlots - nonSen);
+    const need = Math.max(0, ST.team_size - rs.length);
+    const extra = Math.max(0, nonSen - traineeSlots - senGap);
     needTotal += need; seniorGapTotal += senGap;
-    const status = need ? `<div style="background:rgba(208,69,69,.18);color:var(--red);border-radius:8px;padding:6px 8px;font-weight:700;margin-bottom:6px">🧑‍💼 Recruit ${need}</div>`
-                        : `<div style="background:rgba(30,158,90,.16);color:var(--green);border-radius:8px;padding:6px 8px;font-weight:700;margin-bottom:6px">✓ ${rs.length}/${ST.team_size} staffed</div>`;
-    const senLine = `<div class="sp-note" style="margin-bottom:6px">Seniors ${sen}/${ST.seniors}${senGap ? ` · <span style="color:var(--amber)">short ${senGap} senior — promote or move one in</span>` : ''}${rs.length > ST.team_size ? ` · ${rs.length - ST.team_size} over plan` : ''}</div>`;
+    const pill = (bg, fg, t) => `<div style="background:${bg};color:${fg};border-radius:8px;padding:6px 8px;font-weight:700;margin-bottom:5px;font-size:13px">${t}</div>`;
+    const slot = (have, want, label) => `<span style="display:inline-block;margin-right:10px">${label} <b style="color:${have >= want ? 'var(--green)' : 'var(--red)'}">${Math.min(have, 99)}/${want}</b></span>`;
+    let status = `<div style="font-size:12px;margin-bottom:6px">${slot(sen, ST.seniors, 'Senior')}${slot(nonSen, traineeSlots, 'Trainee/Mid')}</div>`;
+    if (!senGap && !traineeGap) status += pill('rgba(30,158,90,.16)', 'var(--green)', `✓ Meets plan (${ST.seniors} senior + ${traineeSlots} trainee)`);
+    if (senGap) status += pill('rgba(217,154,30,.18)', 'var(--amber)', `⭐ Need ${senGap} senior — move an A/B in or promote`);
+    if (need) status += pill('rgba(208,69,69,.18)', 'var(--red)', `🧑‍💼 Recruit ${need} trainee${need > 1 ? 's' : ''}`);
+    if (extra) status += pill('rgba(122,127,140,.18)', 'var(--ink-2)', `${extra} more than plan in non-senior slots`);
+    const senLine = '';
     return `<div class="sp-card" style="padding:12px">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="font-size:17px">${escHtml(o)}</b><span class="sp-note">${rs.length} staff</span></div>
       ${status}${senLine}
