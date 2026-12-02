@@ -19389,6 +19389,20 @@ async function wrSyncNow(btn) {
   }
 }
 
+async function wrDone(id, done) {
+  try {
+    const d = await wrApi(`/${encodeURIComponent(id)}/done`, { method: 'POST', body: JSON.stringify({ done }) });
+    _wr.tasks = d.tasks || []; _wr.sync = d.sync || {};
+    wrRender();
+  } catch (e) { const m = document.getElementById('wr-msg'); if (m) m.textContent = e.message; }
+}
+
+function wrDue(iso) {
+  if (!iso) return '';
+  const late = new Date(iso).getTime() < Date.now();
+  return `<span style="font-size:11px;padding:2px 8px;border-radius:6px;background:${late ? '#fee2e2' : 'var(--surface-2,#eef0f5)'};color:${late ? '#b91c1c' : 'var(--ink-2)'}">${late ? 'Overdue · ' : 'Due '}${dlFmt(iso)}</span>`;
+}
+
 function wrAgo(iso) {
   if (!iso) return '';
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60e3);
@@ -19422,7 +19436,12 @@ function wrRender() {
           <span style="font-size:11px;color:var(--ink-3);font-family:var(--mono);white-space:nowrap">${wrAgo(t.updated_at)}</span>
         </div>
         ${t.summary ? `<div style="margin-top:4px;font-size:13px;color:var(--ink-2)">${escHtml(t.summary)}</div>` : ''}
-        ${t.chat_name ? `<div style="margin-top:6px"><span style="font-size:11px;background:#dcfce7;color:#166534;padding:2px 8px;border-radius:6px">💬 ${escHtml(t.chat_name)}</span></div>` : ''}
+        <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+          ${t.chat_name ? `<span style="font-size:11px;background:#dcfce7;color:#166534;padding:2px 8px;border-radius:6px">💬 ${escHtml(t.chat_name)}</span>` : ''}
+          ${t.status !== 'done' ? wrDue(t.due_at) : ''}
+          ${t.done_local && t.done_by ? `<span style="font-size:11px;color:var(--ink-3)">closed by ${escHtml(t.done_by)}</span>` : ''}
+          <button class="ptab" data-id="${escHtml(t.id)}" onclick="wrDone(this.dataset.id, ${t.status !== 'done'})" style="margin-left:auto;padding:2px 10px;font-size:10px">${t.status === 'done' ? 'Reopen' : '✓ Done'}</button>
+        </div>
       </div>
     </div>`).join('');
   body.innerHTML = `<div style="padding:24px 28px;max-width:860px">
@@ -19435,7 +19454,7 @@ function wrRender() {
       <input placeholder="Search matters or chats…" value="${escHtml(_wr.q)}" oninput="_wr.q=this.value;wrRenderListOnly()" id="wr-q" style="margin-left:auto;padding:5px 10px;border:1px solid var(--border);border-radius:8px;font-size:12px;background:var(--surface);color:var(--ink-1)">
     </div>
     <div>${cards || `<div class="no-outages" style="padding:30px">${configured ? 'Nothing here 🎉' : 'No tasks synced yet.'}</div>`}</div>
-    <div style="margin-top:14px;font-size:11px;color:var(--ink-3)">Mirrors Perisclaw's Today list. Change what counts as a task in Perisclaw; this tab follows on the next sync.</div>
+    <div style="margin-top:14px;font-size:11px;color:var(--ink-3)">Mirrors Perisclaw's Today list. Change what counts as a task in Perisclaw; this tab follows on the next sync. ✓ Done closes a task here only.</div>
   </div>`;
 }
 
