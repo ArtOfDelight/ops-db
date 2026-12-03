@@ -20529,9 +20529,15 @@ async function rsType(t, refresh) {
 function rsRender() {
   const body = document.getElementById('pageBody');
   if (!body || _currentPage !== 'ristastock') return;
-  const tab = (k, l) => `<button class="cmp-ftab ${_rs.tab === k ? 'active' : ''}" onclick="rsGo('${k}')">${l}</button>`;
+  const tab = (k, l, on) => `<button class="cmp-ftab ${on ? 'active' : ''}" onclick="rsGo('${k}')">${l}</button>`;
+  const isBulk = _rs.tab === 'bulk';
+  const sub = isBulk
+    ? tab('bulk', 'New transfer', _bt.view !== 'history').replace(`rsGo('bulk')`, `_bt.view='new';rsGo('bulk')`)
+      + tab('bulk', 'History', _bt.view === 'history').replace(`rsGo('bulk')`, `_bt.view='history';rsGo('bulk')`)
+    : tab('create', 'Create', _rs.tab === 'create') + tab('history', 'History', _rs.tab === 'history');
   body.innerHTML = `
-    <div class="ex-bar"><div class="cmp-ftabs pc-tabs" style="margin:0">${tab('create', 'Create stock')}${tab('history', 'History')}${tab('bulk', 'Bulk transfers')}</div>
+    <div class="ex-bar"><div class="cmp-ftabs pc-tabs" style="margin:0">${tab('create', 'Create stock', !isBulk)}${tab('bulk', 'Bulk transfers', isBulk).replace(`rsGo('bulk')`, `_bt.view='new';rsGo('bulk')`)}</div>
+      <div class="cmp-ftabs pc-tabs" style="margin:0 0 0 12px">${sub}</div>
       <span class="sp"></span><span class="pc-muted" id="rsMsg">${pcEsc(_rs.msg)}</span></div>
     ${_rs.tab === 'bulk' ? '<div id="btBody"></div>' : _rs.tab === 'history' ? rsHistoryHtml() : _rs.result ? rsResultHtml() : rsCreateHtml()}`;
   if (_rs.tab === 'create' && !_rs.result) { rsItemsList(); rsStoresList(); rsSummary(); }
@@ -20688,7 +20694,7 @@ function rsHistoryHtml() {
    Process: per outlet, Transfer Out from HO AOD (HO deducted) → Transfer In accepted at the
    outlet right away (outlet stock added). Retries reuse the same Rista transfer, never double. */
 const _bt = { items: null, outlets: null, picked: new Map(), outs: new Set(), qty: {}, iq: '', oq: '',
-              note: '', confirm: false, busy: false, batches: [], poll: null, msg: '' };
+              note: '', confirm: false, busy: false, batches: [], poll: null, msg: '', view: 'new' };
 
 async function btApi(method, path, body) {
   const r = await fetch(`${API}/api/admin/bulk-transfers${path}`, {
@@ -20726,6 +20732,11 @@ async function btLoadBatches() {
 
 function btRender() {
   const el = document.getElementById('btBody'); if (!el || !_bt.items) return;
+  if (_bt.view === 'history') {
+    el.innerHTML = `<div class="ex-card"><h3>Bulk transfer history <button class="ex-link" onclick="btLoadBatches().then(btBatchesRender)">↻ Refresh</button></h3>
+      <div id="btBatches"></div></div>`;
+    return btBatchesRender();
+  }
   el.innerHTML = `
   <div class="pc-muted" style="margin-bottom:10px">From <b>HO AOD</b>. For each outlet: Transfer Out is created in Rista (HO stock deducted), then that outlet's Transfer In is accepted (outlet stock added). Quantities are in transfer units (packs).</div>
   <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px">
@@ -20743,10 +20754,8 @@ function btRender() {
     <input class="ex-in" placeholder="Note (optional, goes on the Rista transfer)" value="${pcEsc(_bt.note)}" oninput="_bt.note=this.value" style="margin-bottom:8px">
     <div class="ex-bar" style="margin:0"><span class="ex-lbl" id="btSummary"></span><span class="sp"></span>
       <button class="ex-btn pri" id="btGoBtn" onclick="_bt.confirm=true;btSummary()">Process transfers</button></div>
-    <div id="btConfirm"></div></div>
-  <div class="ex-card"><h3>Recent bulk transfers <button class="ex-link" onclick="btLoadBatches().then(btBatchesRender)">↻ Refresh</button></h3>
-    <div id="btBatches"></div></div>`;
-  btItemsList(); btOutList(); btCart(); btBatchesRender();
+    <div id="btConfirm"></div></div>`;
+  btItemsList(); btOutList(); btCart();
 }
 
 function btItemsList() {
@@ -20831,10 +20840,10 @@ async function btProcess() {
   _bt.busy = true; btSummary();
   try {
     await btApi('POST', '', { cart: btCartBody(), note: _bt.note });
-    _bt.picked.clear(); _bt.outs.clear(); _bt.qty = {}; _bt.note = ''; _bt.msg = '';
+    _bt.picked.clear(); _bt.outs.clear(); _bt.qty = {}; _bt.note = ''; _bt.msg = ''; _bt.view = 'history';
   } catch (e) { _bt.msg = e.message; rsSetMsg(e.message); }
   _bt.busy = false; _bt.confirm = false;
-  await btLoadBatches(); btRender();
+  await btLoadBatches(); _bt.view === 'history' ? rsRender() : btRender();
 }
 
 function btBatchesRender() {
