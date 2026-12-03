@@ -20489,7 +20489,7 @@ function rpHistoryHtml() {
 const _rs = { tab: 'create', type: 'Product', items: null, stores: null, picked: new Map(), pickedStores: new Set(),
               labels: new Set(), ov: {}, iq: '', sq: '', msg: '', confirm: false, busy: false, result: null, history: [] };
 
-const RS_HIDE_STORES = new Set(['CK-01']);   // outlets never shown in Item Stock
+const RS_HIDE_STORES = new Set(['CK-01', 'AOD-JAY']);   // outlets never shown in Item Stock
 
 async function rsApi(method, path, body) {
   const r = await fetch(`${API}/api/admin/rista-stock${path}`, {
