@@ -20503,6 +20503,7 @@ async function rsApi(method, path, body) {
 
 async function renderRistaStockPage() {
   const body = document.getElementById('pageBody');
+  if (_rs.tab === 'bulk') return btLoad();
   if (_rs.tab === 'history') {
     try { _rs.history = (await rsApi('GET', '/history')).history; } catch (e) { _rs.msg = e.message; }
     return rsRender();
@@ -20530,10 +20531,11 @@ function rsRender() {
   if (!body || _currentPage !== 'ristastock') return;
   const tab = (k, l) => `<button class="cmp-ftab ${_rs.tab === k ? 'active' : ''}" onclick="rsGo('${k}')">${l}</button>`;
   body.innerHTML = `
-    <div class="ex-bar"><div class="cmp-ftabs pc-tabs" style="margin:0">${tab('create', 'Create stock')}${tab('history', 'History')}</div>
+    <div class="ex-bar"><div class="cmp-ftabs pc-tabs" style="margin:0">${tab('create', 'Create stock')}${tab('history', 'History')}${tab('bulk', 'Bulk transfers')}</div>
       <span class="sp"></span><span class="pc-muted" id="rsMsg">${pcEsc(_rs.msg)}</span></div>
-    ${_rs.tab === 'history' ? rsHistoryHtml() : _rs.result ? rsResultHtml() : rsCreateHtml()}`;
+    ${_rs.tab === 'bulk' ? '<div id="btBody"></div>' : _rs.tab === 'history' ? rsHistoryHtml() : _rs.result ? rsResultHtml() : rsCreateHtml()}`;
   if (_rs.tab === 'create' && !_rs.result) { rsItemsList(); rsStoresList(); rsSummary(); }
+  if (_rs.tab === 'bulk') btRender();
 }
 
 function rsCreateHtml() {
@@ -20679,6 +20681,187 @@ function rsHistoryHtml() {
       <td>${h.ok_count}/${h.total}</td>
       <td style="text-align:left;font-size:11px">${(h.results || []).filter(x => !x.ok).map(x => pcEsc(x.store)).join(', ')}</td></tr>`).join('')}
   </tbody></table></div>`;
+}
+
+/* ════════════════ BULK TRANSFERS (Item Stock → Bulk transfers) ════════════════
+   Backend: /api/admin/bulk-transfers (server.py). Cart = items × outlets with a qty per cell.
+   Process: per outlet, Transfer Out from HO AOD (HO deducted) → Transfer In accepted at the
+   outlet right away (outlet stock added). Retries reuse the same Rista transfer, never double. */
+const _bt = { items: null, outlets: null, picked: new Map(), outs: new Set(), qty: {}, iq: '', oq: '',
+              note: '', confirm: false, busy: false, batches: [], poll: null, msg: '' };
+
+async function btApi(method, path, body) {
+  const r = await fetch(`${API}/api/admin/bulk-transfers${path}`, {
+    method, headers: { Authorization: `Bearer ${_lsToken}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  let d = {}; try { d = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : `HTTP ${r.status}`);
+  return d;
+}
+
+async function btLoad(refresh) {
+  if (!_bt.items || refresh) {
+    rsRender();
+    const el = document.getElementById('btBody'); if (el) el.innerHTML = '<div class="ex-empty">Loading HO items and outlets from Rista…</div>';
+    try {
+      const c = await btApi('GET', '/catalog');
+      _bt.items = c.items || [];
+      _bt.outlets = (c.outlets || []).filter(o => !RS_HIDE_STORES.has(o.code));
+      _bt.msg = '';
+    } catch (e) { _bt.items = null; if (_currentPage === 'ristastock' && _rs.tab === 'bulk') { const el2 = document.getElementById('btBody'); if (el2) el2.innerHTML = errBox(pcEsc(e.message)); } return; }
+  }
+  await btLoadBatches();
+  rsRender();
+}
+async function btLoadBatches() {
+  try { _bt.batches = (await btApi('GET', '')).batches || []; } catch (e) { _bt.msg = e.message; }
+  const busy = _bt.batches.some(b => (b.lines || []).some(l => ['queued', 'pushing'].includes(l.status)));
+  clearTimeout(_bt.poll);
+  if (busy) _bt.poll = setTimeout(async () => {
+    if (_currentPage !== 'ristastock' || _rs.tab !== 'bulk') return;
+    await btLoadBatches(); btBatchesRender();
+  }, 5000);
+}
+
+function btRender() {
+  const el = document.getElementById('btBody'); if (!el || !_bt.items) return;
+  el.innerHTML = `
+  <div class="pc-muted" style="margin-bottom:10px">From <b>HO AOD</b>. For each outlet: Transfer Out is created in Rista (HO stock deducted), then that outlet's Transfer In is accepted (outlet stock added). Quantities are in transfer units (packs).</div>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px">
+    <div class="ex-card" style="margin:0"><h3>1 · Items <span class="pc-muted" id="btItemCount"></span>
+        <button class="ex-link" onclick="btLoad(true)">↻ Reload</button></h3>
+      <input class="ex-in" placeholder="Search name, SKU or category…" value="${pcEsc(_bt.iq)}" oninput="_bt.iq=this.value;btItemsList()">
+      <div id="btItemList" style="max-height:280px;overflow:auto;margin-top:8px"></div></div>
+    <div class="ex-card" style="margin:0"><h3>2 · Outlets <span class="pc-muted" id="btOutCount"></span></h3>
+      <input class="ex-in" placeholder="Search outlet name or code…" value="${pcEsc(_bt.oq)}" oninput="_bt.oq=this.value;btOutList()">
+      <div id="btOutList" style="max-height:280px;overflow:auto;margin-top:8px"></div></div>
+  </div>
+  <div class="ex-card" style="margin-top:12px"><h3>3 · Cart <span class="pc-muted">type a qty in the first column to fill every outlet, then change cells as needed; blank or 0 = not sent</span></h3>
+    <div id="btCart"></div></div>
+  <div class="ex-card"><h3>4 · Process</h3>
+    <input class="ex-in" placeholder="Note (optional, goes on the Rista transfer)" value="${pcEsc(_bt.note)}" oninput="_bt.note=this.value" style="margin-bottom:8px">
+    <div class="ex-bar" style="margin:0"><span class="ex-lbl" id="btSummary"></span><span class="sp"></span>
+      <button class="ex-btn pri" id="btGoBtn" onclick="_bt.confirm=true;btSummary()">Process transfers</button></div>
+    <div id="btConfirm"></div></div>
+  <div class="ex-card"><h3>Recent bulk transfers <button class="ex-link" onclick="btLoadBatches().then(btBatchesRender)">↻ Refresh</button></h3>
+    <div id="btBatches"></div></div>`;
+  btItemsList(); btOutList(); btCart(); btBatchesRender();
+}
+
+function btItemsList() {
+  const el = document.getElementById('btItemList'); if (!el) return;
+  const q = _bt.iq.trim().toLowerCase();
+  const rows = _bt.items.filter(i => !q || `${i.name} ${i.sku} ${i.category}`.toLowerCase().includes(q)).slice(0, 300);
+  document.getElementById('btItemCount').textContent = `${_bt.picked.size} in cart · ${_bt.items.length} HO items`;
+  el.innerHTML = rows.length ? rows.map(i => `<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;padding:4px 0;cursor:pointer">
+      <input type="checkbox" data-sku="${pcEsc(i.sku)}" ${_bt.picked.has(i.sku) ? 'checked' : ''} onchange="btPick(this)">
+      <span>${pcEsc(i.name)}<br><span class="pc-muted">${pcEsc(i.sku)} · ${pcEsc(i.unit)}${i.category ? ' · ' + pcEsc(i.category) : ''}</span></span></label>`).join('')
+    : '<div class="pc-muted">No matching items.</div>';
+}
+function btPick(cb) {
+  const sku = cb.dataset.sku;
+  if (cb.checked) _bt.picked.set(sku, _bt.items.find(i => i.sku === sku)); else { _bt.picked.delete(sku); delete _bt.qty[sku]; }
+  btItemsList(); btCart();
+}
+function btShownOutlets() {
+  const q = _bt.oq.trim().toLowerCase();
+  return _bt.outlets.filter(o => !q || `${o.name} ${o.code}`.toLowerCase().includes(q));
+}
+function btOutList() {
+  const el = document.getElementById('btOutList'); if (!el) return;
+  const rows = btShownOutlets(), allOn = rows.length && rows.every(o => _bt.outs.has(o.code));
+  document.getElementById('btOutCount').textContent = `${_bt.outs.size}/${_bt.outlets.length}`;
+  el.innerHTML = rows.length ? `<label style="display:flex;gap:8px;align-items:center;font-size:12px;font-weight:700;padding:6px 0;border-bottom:1px solid var(--border);margin-bottom:4px;cursor:pointer">
+      <input type="checkbox" ${allOn ? 'checked' : ''} onchange="btAllOutlets(this.checked)"><span>Select all ${rows.length !== _bt.outlets.length ? 'shown ' : ''}outlets (${rows.length})</span></label>`
+    + rows.map(o => `<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;padding:4px 0;cursor:pointer">
+      <input type="checkbox" data-c="${pcEsc(o.code)}" ${_bt.outs.has(o.code) ? 'checked' : ''} onchange="this.checked?_bt.outs.add(this.dataset.c):_bt.outs.delete(this.dataset.c);btOutList();btCart()">
+      <span>${pcEsc(o.name)}<br><span class="pc-muted">${pcEsc(o.code)}</span></span></label>`).join('')
+    : '<div class="pc-muted">No outlets match.</div>';
+}
+function btAllOutlets(on) { btShownOutlets().forEach(o => on ? _bt.outs.add(o.code) : _bt.outs.delete(o.code)); btOutList(); btCart(); }
+
+function btOutletName(c) { return ((_bt.outlets || []).find(o => o.code === c) || {}).name || c; }
+function btCart() {
+  const el = document.getElementById('btCart'); if (!el) return;
+  const outs = _bt.outlets.filter(o => _bt.outs.has(o.code)), items = [..._bt.picked.values()];
+  if (!items.length || !outs.length) { el.innerHTML = '<div class="pc-muted">Pick items in step 1 and outlets in step 2.</div>'; return btSummary(); }
+  const inp = (sku, code, v) => `<input class="ex-in" style="width:70px;padding:4px" type="number" min="0" step="any" value="${v ?? ''}" data-sku="${pcEsc(sku)}" data-c="${pcEsc(code)}" oninput="btSetQty(this)">`;
+  el.innerHTML = `<div class="pc-wrap" style="overflow:auto"><table class="pc-tbl"><thead><tr><th style="text-align:left">Item</th><th>Unit</th><th>All outlets</th>
+      ${outs.map(o => `<th title="${pcEsc(o.name)}">${pcEsc(o.code)}</th>`).join('')}<th>Total</th><th></th></tr></thead><tbody>
+    ${items.map(i => { const q = _bt.qty[i.sku] || {}, tot = outs.reduce((n, o) => n + (Number(q[o.code]) || 0), 0);
+      return `<tr><td style="text-align:left">${pcEsc(i.name)}<div class="pc-muted">${pcEsc(i.sku)}</div></td><td>${pcEsc(i.unit)}</td>
+      <td><input class="ex-in" style="width:70px;padding:4px" type="number" min="0" step="any" placeholder="fill" data-sku="${pcEsc(i.sku)}" onchange="btFill(this)"></td>
+      ${outs.map(o => `<td>${inp(i.sku, o.code, q[o.code])}</td>`).join('')}
+      <td><b id="btTot-${pcEsc(i.sku)}">${tot || ''}</b></td>
+      <td><button class="ex-link" data-sku="${pcEsc(i.sku)}" onclick="_bt.picked.delete(this.dataset.sku);delete _bt.qty[this.dataset.sku];btItemsList();btCart()">remove</button></td></tr>`; }).join('')}
+    </tbody></table></div>`;
+  btSummary();
+}
+function btSetQty(inp) {
+  (_bt.qty[inp.dataset.sku] ||= {})[inp.dataset.c] = inp.value;
+  const t = document.getElementById(`btTot-${inp.dataset.sku}`);
+  if (t) t.textContent = [..._bt.outs].reduce((n, c) => n + (Number((_bt.qty[inp.dataset.sku] || {})[c]) || 0), 0) || '';
+  btSummary();
+}
+function btFill(inp) { const m = (_bt.qty[inp.dataset.sku] ||= {}); _bt.outs.forEach(c => m[c] = inp.value); btCart(); }
+
+function btCartBody() {
+  const cart = {};
+  _bt.outs.forEach(c => {
+    const lines = [..._bt.picked.values()].map(i => ({ sku: i.sku, name: i.name, unit: i.unit, qty: Number((_bt.qty[i.sku] || {})[c]) || 0 })).filter(l => l.qty > 0);
+    if (lines.length) cart[c] = lines;
+  });
+  return cart;
+}
+function btSummary() {
+  const el = document.getElementById('btSummary'); if (!el) return;
+  const cart = btCartBody(), outs = Object.keys(cart), lines = outs.reduce((n, c) => n + cart[c].length, 0);
+  const bad = Object.values(_bt.qty).some(m => Object.values(m).some(v => v !== '' && Number(v) < 0));
+  el.textContent = bad ? 'Negative quantities are not allowed' : `${outs.length} outlet transfer${outs.length === 1 ? '' : 's'} · ${lines} line${lines === 1 ? '' : 's'}`;
+  const go = document.getElementById('btGoBtn'); if (go) go.disabled = !outs.length || bad || _bt.busy;
+  const c = document.getElementById('btConfirm');
+  if (c) c.innerHTML = _bt.confirm && outs.length && !bad ? `<div style="margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--amber-bg,#fff8e6);border:1px solid var(--amber,#f1d48a)">
+      Create <b>${outs.length}</b> Transfer Out${outs.length === 1 ? '' : 's'} from HO AOD in live Rista and accept the Transfer In at ${outs.length === 1 ? 'that outlet' : 'each outlet'}?
+      <div style="font-size:11px;margin-top:4px">${outs.map(o => `${pcEsc(btOutletName(o))}: ${cart[o].length} item${cart[o].length === 1 ? '' : 's'}`).join(' · ')}</div>
+      <div class="ex-bar" style="margin:8px 0 0"><button class="ex-btn pri" ${_bt.busy ? 'disabled' : ''} onclick="btProcess()">${_bt.busy ? 'Starting…' : 'Yes, process'}</button>
+      <button class="ex-btn" onclick="_bt.confirm=false;btSummary()">Cancel</button></div></div>` : '';
+}
+async function btProcess() {
+  _bt.busy = true; btSummary();
+  try {
+    await btApi('POST', '', { cart: btCartBody(), note: _bt.note });
+    _bt.picked.clear(); _bt.outs.clear(); _bt.qty = {}; _bt.note = ''; _bt.msg = '';
+  } catch (e) { _bt.msg = e.message; rsSetMsg(e.message); }
+  _bt.busy = false; _bt.confirm = false;
+  await btLoadBatches(); btRender();
+}
+
+function btBatchesRender() {
+  const el = document.getElementById('btBatches'); if (!el) return;
+  if (!_bt.batches.length) { el.innerHTML = '<div class="pc-muted">No bulk transfers yet.</div>'; return; }
+  const badge = l => {
+    if (l.status === 'pushed') return l.received === 'done' ? '<span class="pc-badge pc-b-verified">out + in done</span>'
+      : `<span class="pc-badge pc-b-failed">out done · in ${pcEsc(l.received || 'pending')}</span>`;
+    if (l.status === 'failed') return '<span class="pc-badge pc-b-failed">failed</span>';
+    return `<span class="pc-badge">${l.status === 'pushing' ? 'processing…' : 'queued'}</span>`;
+  };
+  el.innerHTML = _bt.batches.map(b => `<div style="margin-bottom:14px">
+    <div style="font-size:12px;margin-bottom:4px"><b>${pcEsc((b.at || '').slice(0, 16).replace('T', ' '))}</b> · ${pcEsc(b.by_name || b.by || '')}${b.note ? ' · ' + pcEsc(b.note) : ''}
+      <span class="pc-muted">· ${(b.lines || []).filter(l => l.status === 'pushed' && l.received === 'done').length}/${(b.lines || []).length} complete</span></div>
+    <table class="pc-tbl"><thead><tr><th style="text-align:left">Outlet</th><th>Rista #</th><th>Status</th><th style="text-align:left">Items</th><th style="text-align:left">Notes</th><th></th></tr></thead><tbody>
+    ${(b.lines || []).map(l => `<tr><td style="text-align:left">${pcEsc(btOutletName(l.outlet))}<div class="pc-muted">${pcEsc(l.outlet)}</div></td>
+      <td>${pcEsc(l.order_number || '—')}</td><td>${badge(l)}</td>
+      <td style="text-align:left;font-size:11px">${l.items.slice(0, 5).map(i => `${pcEsc(i.name)} × ${i.qty}`).join('<br>')}${l.items.length > 5 ? `<br><span class="pc-muted">+${l.items.length - 5} more</span>` : ''}</td>
+      <td style="text-align:left;font-size:11px">${[l.error, l.received_error, l.missing_skus.length ? 'Skipped (not in Rista): ' + l.missing_skus.join(', ') : '',
+        l.top_up === 'done' ? `HO top-up used${l.top_up_reversed === 'done' ? ', reversed' : l.top_up_reversed === 'failed' ? ', <b>NOT reversed</b>' : ''}` : ''].filter(Boolean).map(x => x.startsWith('HO') ? x : pcEsc(x)).join('<br>')}</td>
+      <td>${l.status === 'failed' || (l.status === 'pushed' && l.received !== 'done') ? `<button class="ex-link" data-b="${pcEsc(b.id)}" data-c="${pcEsc(l.outlet)}" onclick="btRetry(this)">${l.status === 'failed' ? 'Retry' : 'Accept Transfer In'}</button>` : ''}</td></tr>`).join('')}
+    </tbody></table></div>`).join('');
+}
+async function btRetry(btn) {
+  btn.disabled = true; btn.textContent = 'Working…';
+  try { await btApi('POST', `/${encodeURIComponent(btn.dataset.b)}/${encodeURIComponent(btn.dataset.c)}/retry`); } catch (e) { rsSetMsg(e.message); }
+  await btLoadBatches(); btBatchesRender();
 }
 
 /* ── API check (read-only) ── */
