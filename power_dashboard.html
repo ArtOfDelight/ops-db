@@ -20509,7 +20509,7 @@ async function renderRistaStockPage() {
     body.innerHTML = '<div class="ex-empty">Loading outlets and items from Rista…</div>';
     try {
       const [s, i] = await Promise.all([_rs.stores ? null : rsApi('GET', '/stores'), _rs.items ? null : rsApi('GET', `/items?type=${_rs.type}`)]);
-      if (s) _rs.stores = (s.stores || []).filter(x => (x.status || 'Active') === 'Active').sort((a, b) => (a.storeName || '').localeCompare(b.storeName || ''));
+      if (s) _rs.stores = (s.stores || []).map(x => ({ ...x, labels: x.labels || x.label || [] })).filter(x => (x.status || 'Active') === 'Active').sort((a, b) => (a.storeName || '').localeCompare(b.storeName || ''));
       if (i) _rs.items = i.items || [];
     } catch (e) { if (_currentPage === 'ristastock') body.innerHTML = errBox(pcEsc(e.message)); return; }
   }
