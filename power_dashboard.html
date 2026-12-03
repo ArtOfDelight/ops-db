@@ -1431,6 +1431,9 @@ div[style*="overflow-x:auto"] table tbody tr:hover td:first-child { background: 
       <button class="sb-item" id="sbitem-ristaprices" onclick="navTo('ristaprices')">
         <span class="sb-icon">🏷️</span> Price Changes
       </button>
+      <button class="sb-item" id="sbitem-ristastock" onclick="navTo('ristastock')">
+        <span class="sb-icon">📦</span> Item Stock
+      </button>
     </div>
   </div>
 
@@ -1515,12 +1518,12 @@ function toggleSbGroup(name) {
 function navTo(page) {
   if (!_lsToken) { opsdbShowLogin(); return; }
   if (!opsdbCanSee(page)) { page = opsdbFirstPage(); if (!page) { pageBodyNoAccess(); return; } }
-  ['brief','appdownload','power','signin','scorecard','staffperf','ratings','products','recon','rrrecon','roster','outlets','paidleaves','complaints','reviews','checklist','opsreview','customers','tokenhealth','incpayout','outletvisit','stafffeedback','kitchenextra','ownlyanalytics','comments','broadcast','expansion','tasks','travelappr','salaryflags','salaries','livesalary','referrals','advances','cashfree','accounting','production','access','pestcontrol','orderaudit','ristaprices','catalogue','missinginfo','checklisteditor','housemade','technicians','tshirts','van','decisions','wareminders'].forEach(id => {
+  ['brief','appdownload','power','signin','scorecard','staffperf','ratings','products','recon','rrrecon','roster','outlets','paidleaves','complaints','reviews','checklist','opsreview','customers','tokenhealth','incpayout','outletvisit','stafffeedback','kitchenextra','ownlyanalytics','comments','broadcast','expansion','tasks','travelappr','salaryflags','salaries','livesalary','referrals','advances','cashfree','accounting','production','access','pestcontrol','orderaudit','ristaprices','ristastock','catalogue','missinginfo','checklisteditor','housemade','technicians','tshirts','van','decisions','wareminders'].forEach(id => {
     const btn = document.getElementById('sbitem-' + id);
     if (btn) btn.classList.toggle('active', id === page);
   });
-  const titles = { appdownload: '📲 App Download', ownlyanalytics: '📈 Ownly Analytics', kitchenextra: '⏱️ Extra Hours', brief: '📋 Daily Brief', power: '⚡ Power Status', signin: '🕐 Attendance Report', scorecard: '👥 Employee Dashboard', staffperf: '🏅 Staff Performance', ratings: '⭐ Outlet Performance', products: '🍽️ Product Rankings', recon: '💰 Daily Recon', rrrecon: '🏦 RR Reconciliation', roster: '🍳 Roster', outlets: '🏬 Outlets & Managers', paidleaves: '🌴 Paid Leaves', complaints: '🚫 Denied IGCCs', reviews: '📝 Reviews & AI Summary', checklist: '✅ Checklist Status', opsreview: '🗒️ Daily Review Status', customers: '👤 New vs Repeat Customers', tokenhealth: '🔑 Token Health', incpayout: '🏧 Incentive Payout', travelappr: '🛺 Travel Approvals', salaryflags: '🚩 Salary Flags', salaries: '💵 Salaries', livesalary: '💰 Live Salary', referrals: '🤝 Referral Payments', advances: '💳 Advances', outletvisit: '🏪 Outlet Visit Report', stafffeedback: '💬 Staff Feedback', comments: '💬 Dashboard Comments', broadcast: '📣 Broadcast', expansion: '🚀 Expansion', tasks: '🗂️ Task Manager', access: '🔐 Access', accounting: '📒 Accounting Dashboard', production: '🏭 Supply Chain Dashboard', pestcontrol: '🐜 Pest Control', orderaudit: '📦 Order Audit', ristaprices: '🏷️ Price Changes', catalogue: '🖼️ Catalogue', tshirts: '👕 Staff T-Shirts', van: '🚐 Van Tracker', missinginfo: '🪪 Missing Staff Info', checklisteditor: '📝 Checklist Editor', housemade: '🏭 Housemade Tracker', technicians: '📞 Technicians', decisions: '⚖️ Decision Log', wareminders: '📲 WhatsApp Reminders' };
-  const groupOf = { scorecard:'performance', staffperf:'performance', ratings:'performance', products:'performance', reviews:'performance', customers:'performance', ownlyanalytics:'performance', recon:'finance', rrrecon:'finance', tokenhealth:'finance', incpayout:'finance', travelappr:'finance', salaryflags:'finance', salaries:'finance', livesalary:'finance', referrals:'finance', advances:'finance', roster:'operations', checklist:'operations', checklisteditor:'operations', housemade:'operations', technicians:'operations', opsreview:'operations', outletvisit:'operations', kitchenextra:'operations', pestcontrol:'operations', orderaudit:'operations', ristaprices:'operations', outlets:'management', paidleaves:'management', complaints:'management', comments:'management', broadcast:'management', expansion:'management', catalogue:'management', tshirts:'management', van:'operations', missinginfo:'management' };
+  const titles = { appdownload: '📲 App Download', ownlyanalytics: '📈 Ownly Analytics', kitchenextra: '⏱️ Extra Hours', brief: '📋 Daily Brief', power: '⚡ Power Status', signin: '🕐 Attendance Report', scorecard: '👥 Employee Dashboard', staffperf: '🏅 Staff Performance', ratings: '⭐ Outlet Performance', products: '🍽️ Product Rankings', recon: '💰 Daily Recon', rrrecon: '🏦 RR Reconciliation', roster: '🍳 Roster', outlets: '🏬 Outlets & Managers', paidleaves: '🌴 Paid Leaves', complaints: '🚫 Denied IGCCs', reviews: '📝 Reviews & AI Summary', checklist: '✅ Checklist Status', opsreview: '🗒️ Daily Review Status', customers: '👤 New vs Repeat Customers', tokenhealth: '🔑 Token Health', incpayout: '🏧 Incentive Payout', travelappr: '🛺 Travel Approvals', salaryflags: '🚩 Salary Flags', salaries: '💵 Salaries', livesalary: '💰 Live Salary', referrals: '🤝 Referral Payments', advances: '💳 Advances', outletvisit: '🏪 Outlet Visit Report', stafffeedback: '💬 Staff Feedback', comments: '💬 Dashboard Comments', broadcast: '📣 Broadcast', expansion: '🚀 Expansion', tasks: '🗂️ Task Manager', access: '🔐 Access', accounting: '📒 Accounting Dashboard', production: '🏭 Supply Chain Dashboard', pestcontrol: '🐜 Pest Control', orderaudit: '📦 Order Audit', ristaprices: '🏷️ Price Changes', ristastock: '📦 Item Stock', catalogue: '🖼️ Catalogue', tshirts: '👕 Staff T-Shirts', van: '🚐 Van Tracker', missinginfo: '🪪 Missing Staff Info', checklisteditor: '📝 Checklist Editor', housemade: '🏭 Housemade Tracker', technicians: '📞 Technicians', decisions: '⚖️ Decision Log', wareminders: '📲 WhatsApp Reminders' };
+  const groupOf = { scorecard:'performance', staffperf:'performance', ratings:'performance', products:'performance', reviews:'performance', customers:'performance', ownlyanalytics:'performance', recon:'finance', rrrecon:'finance', tokenhealth:'finance', incpayout:'finance', travelappr:'finance', salaryflags:'finance', salaries:'finance', livesalary:'finance', referrals:'finance', advances:'finance', roster:'operations', checklist:'operations', checklisteditor:'operations', housemade:'operations', technicians:'operations', opsreview:'operations', outletvisit:'operations', kitchenextra:'operations', pestcontrol:'operations', orderaudit:'operations', ristaprices:'operations', ristastock:'operations', outlets:'management', paidleaves:'management', complaints:'management', comments:'management', broadcast:'management', expansion:'management', catalogue:'management', tshirts:'management', van:'operations', missinginfo:'management' };
   if (groupOf[page]) {
     const g = document.getElementById('sbgroup-' + groupOf[page]);
     if (g) g.classList.add('open');
@@ -1587,6 +1590,7 @@ function navTo(page) {
   if (page === 'pestcontrol') renderPestControlPage();
   if (page === 'orderaudit') renderOrderAuditPage();
   if (page === 'ristaprices') renderRistaPricesPage();
+  if (page === 'ristastock') renderRistaStockPage();
   // Accounting / Supply Chain get the full width; ☰ brings the menu back.
   setSidebarCollapsed(!!EMBED_PAGES[page]);
 }
@@ -20475,6 +20479,199 @@ function rpHistoryHtml() {
       <td>${h.ok_count}/${h.total ?? (h.changes || []).length}${bad ? ' <span class="pc-badge pc-b-failed">failed</span>' : ''}</td>
       <td style="text-align:left;font-size:11px">${(h.changes || []).slice(0, 6).map(c => `${pcEsc(c.name || c.sku)}: ₹${c.old ?? '—'}→₹${c.new}`).join('<br>')}${(h.changes || []).length > 6 ? `<br><span class="pc-muted">+${h.changes.length - 6} more</span>` : ''}</td></tr>`;
     }).join('')}
+  </tbody></table></div>`;
+}
+
+/* ════════════════ RISTA ITEM STOCK ════════════════
+   Backend: /api/admin/rista-stock (rista_stock.py) → Rista /inventory/store/items.
+   Creates stock records for existing items across outlets: pick items × outlets,
+   set opening qty / cost, create. One Rista call per outlet (max 200 items each). */
+const _rs = { tab: 'create', type: 'Product', items: null, stores: null, picked: new Map(), pickedStores: new Set(),
+              labels: new Set(), ov: {}, iq: '', sq: '', msg: '', confirm: false, busy: false, result: null, history: [] };
+
+async function rsApi(method, path, body) {
+  const r = await fetch(`${API}/api/admin/rista-stock${path}`, {
+    method, headers: { Authorization: `Bearer ${_lsToken}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  let d = {}; try { d = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : `HTTP ${r.status}`);
+  return d;
+}
+
+async function renderRistaStockPage() {
+  const body = document.getElementById('pageBody');
+  if (_rs.tab === 'history') {
+    try { _rs.history = (await rsApi('GET', '/history')).history; } catch (e) { _rs.msg = e.message; }
+    return rsRender();
+  }
+  if (!_rs.stores || !_rs.items) {
+    body.innerHTML = '<div class="ex-empty">Loading outlets and items from Rista…</div>';
+    try {
+      const [s, i] = await Promise.all([_rs.stores ? null : rsApi('GET', '/stores'), _rs.items ? null : rsApi('GET', `/items?type=${_rs.type}`)]);
+      if (s) _rs.stores = (s.stores || []).filter(x => (x.status || 'Active') === 'Active').sort((a, b) => (a.storeName || '').localeCompare(b.storeName || ''));
+      if (i) _rs.items = i.items || [];
+    } catch (e) { if (_currentPage === 'ristastock') body.innerHTML = errBox(pcEsc(e.message)); return; }
+  }
+  rsRender();
+}
+function rsGo(tab) { _rs.tab = tab; _rs.msg = ''; renderRistaStockPage(); }
+async function rsType(t, refresh) {
+  _rs.type = t; _rs.items = null;
+  document.getElementById('rsItemList').innerHTML = '<div class="ex-empty">Loading…</div>';
+  try { _rs.items = (await rsApi('GET', `/items?type=${t}${refresh ? '&refresh=true' : ''}`)).items || []; } catch (e) { _rs.items = []; _rs.msg = e.message; }
+  rsRender();
+}
+
+function rsRender() {
+  const body = document.getElementById('pageBody');
+  if (!body || _currentPage !== 'ristastock') return;
+  const tab = (k, l) => `<button class="cmp-ftab ${_rs.tab === k ? 'active' : ''}" onclick="rsGo('${k}')">${l}</button>`;
+  body.innerHTML = `
+    <div class="ex-bar"><div class="cmp-ftabs pc-tabs" style="margin:0">${tab('create', 'Create stock')}${tab('history', 'History')}</div>
+      <span class="sp"></span><span class="pc-muted" id="rsMsg">${pcEsc(_rs.msg)}</span></div>
+    ${_rs.tab === 'history' ? rsHistoryHtml() : _rs.result ? rsResultHtml() : rsCreateHtml()}`;
+  if (_rs.tab === 'create' && !_rs.result) { rsItemsList(); rsStoresList(); rsSummary(); }
+}
+
+function rsCreateHtml() {
+  const seg = t => `<button class="cmp-ftab ${_rs.type === t ? 'active' : ''}" onclick="rsType('${t}')">${t}</button>`;
+  const labels = [...new Set((_rs.stores || []).flatMap(s => s.labels || []))].sort();
+  const num = (id, lbl, v, ph) => `<div><div class="ex-lbl" style="margin-bottom:4px">${lbl}</div><input class="ex-in" id="${id}" type="number" min="0" step="any" value="${v}" placeholder="${ph || ''}" oninput="rsPickedTable()"></div>`;
+  const sel = (id, lbl, opts) => `<div><div class="ex-lbl" style="margin-bottom:4px">${lbl}</div><select class="ex-in" id="${id}">${opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></div>`;
+  return `
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px">
+    <div class="ex-card" style="margin:0"><h3>1 · Items <span class="pc-muted" id="rsItemCount"></span></h3>
+      <div class="ex-bar" style="margin-bottom:8px"><div class="cmp-ftabs pc-tabs" style="margin:0">${seg('Product')}${seg('Material')}${seg('Supplies')}</div>
+        <span class="sp"></span><button class="ex-link" onclick="rsType(_rs.type, true)">↻ Reload</button></div>
+      <input class="ex-in" placeholder="Search name, SKU or category…" value="${pcEsc(_rs.iq)}" oninput="_rs.iq=this.value;rsItemsList()">
+      <div id="rsItemList" style="max-height:300px;overflow:auto;margin-top:8px"></div></div>
+    <div class="ex-card" style="margin:0"><h3>2 · Outlets <span class="pc-muted" id="rsStoreCount"></span>
+        <button class="ex-link" onclick="rsAllStores(true)">All shown</button> · <button class="ex-link" onclick="rsAllStores(false)">None</button></h3>
+      <input class="ex-in" placeholder="Search outlet name or code…" value="${pcEsc(_rs.sq)}" oninput="_rs.sq=this.value;rsStoresList()">
+      ${labels.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${labels.map(l => `<button class="cmp-ftab ${_rs.labels.has(l) ? 'active' : ''}" style="border:1px solid var(--border)" data-l="${pcEsc(l)}" onclick="rsLabel(this)">${pcEsc(l)}</button>`).join('')}</div>` : ''}
+      <div id="rsStoreList" style="max-height:300px;overflow:auto;margin-top:8px"></div></div>
+  </div>
+  <div class="ex-card" style="margin-top:12px"><h3>3 · Stock settings <span class="pc-muted">defaults for every outlet; change qty / cost per item below</span></h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px">
+      ${num('rsQty', 'Opening quantity', 0)}${num('rsCost', 'Average cost (₹/unit)', 0)}
+      ${sel('rsVal', 'Valuation', [['Valued', 'Valued'], ['Non Valued', 'Non Valued']])}
+      ${sel('rsCheck', 'Check stock on sale', [['', "Don't set"], ['true', 'Yes'], ['false', 'No']])}
+      ${sel('rsHouse', 'Housemade at outlet', [['', "Don't set"], ['true', 'Yes'], ['false', 'No']])}
+      ${num('rsSold', 'Sold-out threshold', '', 'optional')}${num('rsLow', 'Low-balance limit', '', 'optional')}${num('rsRestock', 'Restock level', '', 'optional')}
+    </div>
+    <div id="rsPicked" style="margin-top:12px"></div></div>
+  <div class="ex-card"><h3>4 · Review & create</h3>
+    <div class="ex-bar" style="margin:0"><span class="ex-lbl" id="rsSummary"></span><span class="sp"></span>
+      <button class="ex-btn pri" id="rsGoBtn" onclick="_rs.confirm=true;rsSummary()">Create stock</button></div>
+    <div id="rsConfirm"></div></div>`;
+}
+
+function rsItemsList() {
+  const el = document.getElementById('rsItemList'); if (!el) return;
+  const q = _rs.iq.trim().toLowerCase(), all = _rs.items || [];
+  const rows = all.filter(i => !q || `${i.name} ${i.skuCode} ${i.category}`.toLowerCase().includes(q)).slice(0, 300);
+  document.getElementById('rsItemCount').textContent = `${_rs.picked.size} picked · ${all.length} ${_rs.type.toLowerCase()} items`;
+  el.innerHTML = rows.length ? rows.map(i => `<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;padding:4px 0;cursor:pointer">
+      <input type="checkbox" data-sku="${pcEsc(i.skuCode)}" ${_rs.picked.has(i.skuCode) ? 'checked' : ''} onchange="rsPick(this)">
+      <span>${pcEsc(i.name)}<br><span class="pc-muted">${pcEsc(i.skuCode)} · ${pcEsc(i.measuringUnit)} · ${pcEsc(i.category)}${i.trackingMethod === 'Non Stocked' ? ' · <b style="color:var(--warn,#b7791f)">Non Stocked</b>' : ''}</span></span></label>`).join('')
+    : '<div class="pc-muted">No matching items.</div>';
+}
+function rsPick(cb) {
+  const sku = cb.dataset.sku;
+  if (cb.checked) _rs.picked.set(sku, (_rs.items || []).find(i => i.skuCode === sku)); else _rs.picked.delete(sku);
+  rsItemsList(); rsPickedTable();
+}
+function rsPickedTable() {
+  const el = document.getElementById('rsPicked'); if (!el) return;
+  const dq = document.getElementById('rsQty')?.value || 0, dc = document.getElementById('rsCost')?.value || 0;
+  el.innerHTML = _rs.picked.size ? `<table class="pc-tbl"><thead><tr><th style="text-align:left">Item</th><th>SKU</th><th>Unit</th><th>Opening qty</th><th>Avg cost</th><th></th></tr></thead><tbody>
+    ${[..._rs.picked.values()].map(i => { const o = _rs.ov[i.skuCode] || {}, s = pcEsc(i.skuCode); return `<tr><td style="text-align:left">${pcEsc(i.name)}</td><td>${s}</td><td>${pcEsc(i.measuringUnit)}</td>
+      <td><input class="ex-in" style="width:90px" type="number" min="0" step="any" placeholder="${pcEsc(dq)}" value="${o.qty ?? ''}" data-sku="${s}" oninput="(_rs.ov[this.dataset.sku] ||= {}).qty=this.value"></td>
+      <td><input class="ex-in" style="width:90px" type="number" min="0" step="any" placeholder="${pcEsc(dc)}" value="${o.cost ?? ''}" data-sku="${s}" oninput="(_rs.ov[this.dataset.sku] ||= {}).cost=this.value"></td>
+      <td><button class="ex-link" data-sku="${s}" onclick="_rs.picked.delete(this.dataset.sku);rsItemsList();rsPickedTable()">remove</button></td></tr>`; }).join('')}
+    </tbody></table>` : '<div class="pc-muted">Pick items in step 1.</div>';
+  rsSummary();
+}
+
+function rsShownStores() {
+  const q = _rs.sq.trim().toLowerCase();
+  return (_rs.stores || []).filter(s => (!q || `${s.storeName} ${s.storeCode} ${s.branchName || ''}`.toLowerCase().includes(q))
+    && (!_rs.labels.size || (s.labels || []).some(l => _rs.labels.has(l))));
+}
+function rsStoresList() {
+  const el = document.getElementById('rsStoreList'); if (!el) return;
+  const rows = rsShownStores();
+  document.getElementById('rsStoreCount').textContent = `${_rs.pickedStores.size}/${(_rs.stores || []).length}`;
+  el.innerHTML = rows.length ? rows.map(s => `<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;padding:4px 0;cursor:pointer">
+      <input type="checkbox" data-c="${pcEsc(s.storeCode)}" ${_rs.pickedStores.has(s.storeCode) ? 'checked' : ''} onchange="this.checked?_rs.pickedStores.add(this.dataset.c):_rs.pickedStores.delete(this.dataset.c);rsStoresList()">
+      <span>${pcEsc(s.storeName)}<br><span class="pc-muted">${pcEsc(s.storeCode)}${(s.labels || []).length ? ' · ' + pcEsc(s.labels.join(', ')) : ''}</span></span></label>`).join('')
+    : '<div class="pc-muted">No outlets match.</div>';
+  rsSummary();
+}
+function rsLabel(btn) { const l = btn.dataset.l; _rs.labels.has(l) ? _rs.labels.delete(l) : _rs.labels.add(l); btn.classList.toggle('active'); rsStoresList(); }
+function rsAllStores(on) { if (on) rsShownStores().forEach(s => _rs.pickedStores.add(s.storeCode)); else _rs.pickedStores.clear(); rsStoresList(); }
+
+function rsSummary() {
+  const el = document.getElementById('rsSummary'); if (!el) return;
+  const a = _rs.picked.size, b = _rs.pickedStores.size;
+  el.textContent = `${a} item${a === 1 ? '' : 's'} × ${b} outlet${b === 1 ? '' : 's'} = ${a * b} stock record${a * b === 1 ? '' : 's'}`;
+  const go = document.getElementById('rsGoBtn'); if (go) go.disabled = !(a && b) || _rs.busy;
+  const c = document.getElementById('rsConfirm');
+  if (c) c.innerHTML = _rs.confirm && a && b ? `<div style="margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--amber-bg,#fff8e6);border:1px solid var(--amber,#f1d48a)">
+      Create stock for <b>${a}</b> item${a === 1 ? '' : 's'} in <b>${b}</b> outlet${b === 1 ? '' : 's'} in live Rista?
+      <div class="ex-bar" style="margin:8px 0 0"><button class="ex-btn pri" ${_rs.busy ? 'disabled' : ''} onclick="rsCreate()">${_rs.busy ? 'Creating…' : 'Yes, create'}</button>
+      <button class="ex-btn" onclick="_rs.confirm=false;rsSummary()">Cancel</button></div></div>` : '';
+}
+
+function rsRows() {
+  const v = id => document.getElementById(id)?.value ?? '';
+  const n = x => x === '' || x == null ? null : Number(x);
+  const d = { qty: n(v('rsQty')) ?? 0, cost: n(v('rsCost')) ?? 0, val: v('rsVal') || 'Valued', check: v('rsCheck'), house: v('rsHouse'),
+              sold: n(v('rsSold')), low: n(v('rsLow')), restock: n(v('rsRestock')) };
+  return [..._rs.picked.values()].map(i => {
+    const o = _rs.ov[i.skuCode] || {};
+    const r = { skuCode: i.skuCode, itemQty: n(o.qty) ?? d.qty, averageCost: n(o.cost) ?? d.cost, valuationMethod: d.val };
+    if (d.check) r.checkInventoryOnSale = d.check === 'true';
+    if (d.house) r.housemade = d.house === 'true';
+    if (d.sold != null) r.soldoutThreshold = d.sold;
+    if (d.low != null || d.restock != null) r.lowBalanceParams = { quantityLimit: {
+      ...(d.low != null ? { lowBalanceLimit: d.low } : {}), ...(d.restock != null ? { restockLevel: d.restock } : {}) } };
+    return r;
+  });
+}
+async function rsCreate(stores) {
+  _rs.busy = true; rsSummary(); rsSetMsg('Creating stock in Rista…');
+  try {
+    _rs.lastRows = stores ? _rs.lastRows : rsRows();
+    _rs.result = await rsApi('POST', '/create', { stores: stores || [..._rs.pickedStores], items: _rs.lastRows });
+    _rs.msg = '';
+  } catch (e) { _rs.msg = e.message; }
+  _rs.busy = false; _rs.confirm = false; rsRender();
+}
+function rsSetMsg(m) { _rs.msg = m; const el = document.getElementById('rsMsg'); if (el) el.textContent = m; }
+
+function rsResultHtml() {
+  const r = _rs.result, name = c => ((_rs.stores || []).find(s => s.storeCode === c) || {}).storeName || c;
+  const failed = (r.results || []).filter(x => !x.ok).map(x => x.store);
+  return `<div class="ex-card"><h3>Done: ${r.ok_count}/${r.total} outlets created · ${(r.items || []).length} item${(r.items || []).length === 1 ? '' : 's'} each</h3>
+    <table class="pc-tbl"><thead><tr><th style="text-align:left">Outlet</th><th>Code</th><th>Status</th><th style="text-align:left">Rista says</th></tr></thead><tbody>
+    ${(r.results || []).map(x => `<tr><td style="text-align:left">${pcEsc(name(x.store))}</td><td>${pcEsc(x.store)}</td>
+      <td>${x.ok ? '<span class="pc-badge pc-b-verified">created</span>' : '<span class="pc-badge pc-b-failed">failed</span>'}</td>
+      <td style="text-align:left;font-size:11px">${(x.messages || []).map(pcEsc).join('<br>')}</td></tr>`).join('')}
+    </tbody></table>
+    <div class="ex-bar" style="margin-top:10px"><span class="sp"></span>
+      ${failed.length ? `<button class="ex-btn" onclick='rsCreate(${JSON.stringify(failed).replace(/'/g, '&#39;')})'>Retry ${failed.length} failed</button>` : ''}
+      <button class="ex-btn pri" onclick="_rs.result=null;rsRender()">Back</button></div></div>`;
+}
+
+function rsHistoryHtml() {
+  if (!_rs.history.length) return '<div class="ex-empty">No stock created yet.</div>';
+  return `<div class="pc-wrap"><table class="pc-tbl"><thead><tr><th style="text-align:left">When</th><th>By</th><th style="text-align:left">Items</th><th>Outlets OK</th><th style="text-align:left">Failed</th></tr></thead><tbody>
+    ${_rs.history.map(h => `<tr><td style="text-align:left">${pcEsc((h.at || '').slice(0, 16).replace('T', ' '))}</td><td>${pcEsc(h.by_name || h.by || '')}</td>
+      <td style="text-align:left;font-size:11px">${(h.items || []).slice(0, 6).map(i => `${pcEsc(i.skuCode)}: ${i.itemQty} @ ₹${i.averageCost}`).join('<br>')}${(h.items || []).length > 6 ? `<br><span class="pc-muted">+${h.items.length - 6} more</span>` : ''}</td>
+      <td>${h.ok_count}/${h.total}</td>
+      <td style="text-align:left;font-size:11px">${(h.results || []).filter(x => !x.ok).map(x => pcEsc(x.store)).join(', ')}</td></tr>`).join('')}
   </tbody></table></div>`;
 }
 
