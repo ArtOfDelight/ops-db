@@ -20603,14 +20603,18 @@ function rsStoresList() {
   const el = document.getElementById('rsStoreList'); if (!el) return;
   const rows = rsShownStores();
   document.getElementById('rsStoreCount').textContent = `${_rs.pickedStores.size}/${(_rs.stores || []).length}`;
-  el.innerHTML = rows.length ? rows.map(s => `<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;padding:4px 0;cursor:pointer">
+  const allOn = rows.length && rows.every(s => _rs.pickedStores.has(s.storeCode));
+  const filtered = rows.length !== (_rs.stores || []).length;
+  el.innerHTML = (rows.length ? `<label style="display:flex;gap:8px;align-items:center;font-size:12px;font-weight:700;padding:6px 0;border-bottom:1px solid var(--border);margin-bottom:4px;cursor:pointer">
+      <input type="checkbox" ${allOn ? 'checked' : ''} onchange="rsAllStores(this.checked)">
+      <span>Select all ${filtered ? 'shown ' : ''}outlets (${rows.length})</span></label>` : '') + (rows.length ? rows.map(s => `<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;padding:4px 0;cursor:pointer">
       <input type="checkbox" data-c="${pcEsc(s.storeCode)}" ${_rs.pickedStores.has(s.storeCode) ? 'checked' : ''} onchange="this.checked?_rs.pickedStores.add(this.dataset.c):_rs.pickedStores.delete(this.dataset.c);rsStoresList()">
       <span>${pcEsc(s.storeName)}<br><span class="pc-muted">${pcEsc(s.storeCode)}${(s.labels || []).length ? ' · ' + pcEsc(s.labels.join(', ')) : ''}</span></span></label>`).join('')
-    : '<div class="pc-muted">No outlets match.</div>';
+    : '<div class="pc-muted">No outlets match.</div>');
   rsSummary();
 }
 function rsLabel(btn) { const l = btn.dataset.l; _rs.labels.has(l) ? _rs.labels.delete(l) : _rs.labels.add(l); btn.classList.toggle('active'); rsStoresList(); }
-function rsAllStores(on) { if (on) rsShownStores().forEach(s => _rs.pickedStores.add(s.storeCode)); else _rs.pickedStores.clear(); rsStoresList(); }
+function rsAllStores(on) { rsShownStores().forEach(s => on ? _rs.pickedStores.add(s.storeCode) : _rs.pickedStores.delete(s.storeCode)); rsStoresList(); }
 
 function rsSummary() {
   const el = document.getElementById('rsSummary'); if (!el) return;
