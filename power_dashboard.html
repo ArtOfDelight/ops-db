@@ -20190,7 +20190,7 @@ function rpRefBranch(pb, ch) {
   return (_rp.branches || []).find(b => (b.raw || {}).priceBook === pb && ((b.raw || {}).channels || []).some(c => c.name === ch));
 }
 
-// Price changes now lives inside Rista Product Launcher (ristastock page, 'prices' tab)
+// Price changes now lives inside Rista Item Manager (ristastock page, 'prices' tab)
 function rpOnPage() { return _currentPage === 'ristastock' && _rs.tab === 'prices'; }
 
 async function renderRistaPricesPage() {
@@ -20525,7 +20525,7 @@ async function rsType(t, refresh) {
   rsRender();
 }
 
-// Rista Product Launcher: main tabs (Create stock · Bulk transfers · Price changes) + the section's sub-tabs
+// Rista Item Manager: main tabs (Create stock · Bulk transfers · Price changes) + the section's sub-tabs
 function rsHeader(sub, msg) {
   const main = (k, l, on, pre) => `<button class="cmp-ftab ${on ? 'active' : ''}" onclick="${pre || ''}rsGo('${k}')">${l}</button>`;
   const t = _rs.tab;
