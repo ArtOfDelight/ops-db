@@ -20486,6 +20486,7 @@ function rpHistoryHtml() {
    saves the BOM, reads both back. Never syncs to Swiggy/Zomato: switching on stays manual. */
 const _ni = { view: 'new', ref: null, f: null, tq: '', mq: '', busy: false, confirm: false, result: null, history: [], msg: '' };
 const NI_UNITS = ['g', 'kg', 'ml', 'l', 'ea', 'pc', 'packet'];
+const NI_CHANNELS = ['AOD Dine In', 'AOD Swiggy', 'AOD Zomato', 'FC Swiggy', 'Ownly', 'Swish-AOD', 'Tipplr'];
 
 async function niApi(method, path, body) {
   const r = await fetch(`${API}/api/admin/rista-items${path}`, {
@@ -20642,18 +20643,14 @@ function niFilterChips(q) {
   document.querySelectorAll('#niOsets label').forEach(l => { l.style.display = l.textContent.toLowerCase().includes(q) ? '' : 'none'; });
 }
 
-// Columns = channels across all price books; a cell only where that book has that channel
+// Columns = the channels we actually sell on (list agreed with Ajay, 4 Dec); a cell only where that book has the channel
 function niPriceGrid() {
   const R = _ni.ref, f = _ni.f;
-  const order = ['AOD Dine In', 'AOD Takeaway', 'AOD Swiggy', 'AOD Zomato'];
-  const names = [...new Set(R.priceBooks.flatMap(b => b.channels.map(c => c.name)))]
-    .sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99) || a.localeCompare(b));
-  const main = names.filter(n => order.includes(n)), more = names.filter(n => !order.includes(n));
-  const cols = _ni.allChannels ? names : main;
+  const have = new Set(R.priceBooks.flatMap(b => b.channels.map(c => c.name)));
+  const cols = NI_CHANNELS.filter(n => have.has(n));
   const priced = b => b.channels.some(c => f.prices[`${b.groupId}|${c.channelId}`] != null);
   const unused = R.priceBooks.filter(b => !(b.outlets || []).length && !priced(b));
   const books = _ni.allBooks ? R.priceBooks : R.priceBooks.filter(b => !unused.includes(b));
-  const hidden = R.priceBooks.reduce((n, b) => n + b.channels.filter(c => more.includes(c.name) && f.prices[`${b.groupId}|${c.channelId}`] != null).length, 0);
   const cell = (b, n) => {
     const c = b.channels.find(x => x.name === n);
     if (!c) return '<td style="color:var(--ink-3);font-size:11px;vertical-align:middle" title="This price book has no such channel">n/a</td>';
@@ -20663,7 +20660,6 @@ function niPriceGrid() {
   return `<div style="overflow-x:auto"><table class="pc-tbl"><thead><tr><th style="text-align:left">Price book</th>${cols.map(n => `<th>${pcEsc(n)}<div><input class="ex-in" type="number" placeholder="all" style="width:90px;margin-top:4px" onchange="niFillCol('${pcEsc(n)}',this.value)"></div></th>`).join('')}</tr></thead>
     <tbody>${books.map(b => `<tr${(b.outlets || []).length ? '' : ' style="opacity:.55"'}><td><b>${pcEsc(b.name)}</b><div class="pc-muted" style="font-size:11px">${(b.outlets || []).length ? pcEsc(b.outlets.join(', ')) : 'no outlets use this'}</div></td>${cols.map(n => cell(b, n)).join('')}</tr>`).join('')}</tbody></table></div>
     <div style="display:flex;gap:16px;margin-top:6px">
-      ${more.length ? `<button class="ex-link" onclick="_ni.allChannels=!_ni.allChannels;niRender()">${_ni.allChannels ? 'Show main channels only' : `Show ${more.length} more channels (${pcEsc(more.slice(0, 5).join(', '))}${more.length > 5 ? '…' : ''})${hidden ? ` · ${hidden} price${hidden === 1 ? '' : 's'} filled there` : ''}`}</button>` : ''}
       ${unused.length ? `<button class="ex-link" onclick="_ni.allBooks=!_ni.allBooks;niRender()">${_ni.allBooks ? 'Hide price books no outlet uses' : `Show ${unused.length} price books no outlet uses`}</button>` : ''}</div>`;
 }
 function niPrice(k, v) { if (v === '') delete _ni.f.prices[k]; else _ni.f.prices[k] = v; }
@@ -20702,7 +20698,7 @@ async function niPickTemplate(id) {
       subCategoryId: t.subCategoryId || '', brandId: t.brandId || f.brandId, tagIds: t.tagIds, chargeIds: t.chargeIds,
       taxIds: t.taxIds, optionSetIds: t.optionSetIds, displayOrder: t.displayOrder ?? f.displayOrder,
       // only cells the grid shows
-      prices: Object.fromEntries(t.prices.filter(p => p.price != null && _ni.ref.priceBooks.some(b => b.groupId === p.groupId && b.channels.some(c => c.channelId === p.channelId)))
+      prices: Object.fromEntries(t.prices.filter(p => p.price != null && _ni.ref.priceBooks.some(b => b.groupId === p.groupId && b.channels.some(c => c.channelId === p.channelId && NI_CHANNELS.includes(c.name))))
         .map(p => [`${p.groupId}|${p.channelId}`, p.price])),
       bom: t.bom.map(m => ({ ...m, unit: m.unit })),
     });
