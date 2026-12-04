@@ -20597,7 +20597,7 @@ function niPriceGrid() {
     return `<td><input class="ex-in" type="number" min="0" step="0.01" style="width:90px" value="${f.prices[k] ?? ''}" oninput="niPrice('${k}',this.value)"></td>`;
   };
   return `<div style="overflow-x:auto"><table class="pc-tbl"><thead><tr><th style="text-align:left">Price book</th>${cols.map(n => `<th>${pcEsc(n)}<div><input class="ex-in" type="number" placeholder="all" style="width:90px;margin-top:4px" onchange="niFillCol('${pcEsc(n)}',this.value)"></div></th>`).join('')}</tr></thead>
-    <tbody>${R.priceBooks.map(b => `<tr><td><b>${pcEsc(b.name)}</b></td>${cols.map(n => cell(b, n)).join('')}</tr>`).join('')}</tbody></table></div>
+    <tbody>${R.priceBooks.map(b => `<tr${(b.outlets || []).length ? '' : ' style="opacity:.55"'}><td><b>${pcEsc(b.name)}</b><div class="pc-muted" style="font-size:11px">${(b.outlets || []).length ? pcEsc(b.outlets.join(', ')) : 'no outlets use this'}</div></td>${cols.map(n => cell(b, n)).join('')}</tr>`).join('')}</tbody></table></div>
     ${more.length ? `<button class="ex-link" style="margin-top:6px" onclick="_ni.allChannels=!_ni.allChannels;niRender()">${_ni.allChannels ? 'Show main channels only' : `Show ${more.length} more channels`}</button>` : ''}`;
 }
 function niPrice(k, v) { if (v === '') delete _ni.f.prices[k]; else _ni.f.prices[k] = v; }
