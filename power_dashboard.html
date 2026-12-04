@@ -20567,9 +20567,7 @@ function niFormHtml() {
     ${lbl('Tags')}${chips('tagIds', R.tags)}
     <div style="margin-top:10px">${lbl('Taxes')}${chips('taxIds', R.taxes)}</div>
     <div style="margin-top:10px">${lbl('Charges')}${chips('chargeIds', R.charges)}</div>
-    <div style="margin-top:10px">${lbl('Option sets / variants')}
-      <input class="ex-in" placeholder="Filter option sets…" oninput="niFilterChips(this.value)" style="margin-bottom:6px">
-      <div id="niOsets">${chips('optionSetIds', R.optionSets)}</div></div>
+    <div style="margin-top:10px">${lbl('Option sets / variants')}${niOsetHtml()}</div>
   </div>
   <div class="ex-card"><h3>5 · Selling price per price book × channel <span class="pc-muted">blank = not sold there · every channel has its own price, use “all” to fill a column</span></h3>${niPriceGrid()}</div>
   <div class="ex-card"><h3>6 · BOM (recipe) <span class="pc-muted">deducted from stock on every sale</span></h3>${niBomHtml()}</div>
@@ -20589,12 +20587,13 @@ const NI_CB_CSS = `<style>
 .ni-cb-empty{padding:10px 12px;color:var(--ink-3);font-size:12px}
 </style>`;
 function niComboHtml(kind, ph) {
-  return `<div class="ni-cb"><input class="ex-in" id="niCb_${kind}" placeholder="${ph}" autocomplete="off"
+  return `<div class="ni-cb"><input class="ex-in" id="niCb_${kind}" placeholder="${pcEsc(ph)}" autocomplete="off"
     oninput="_ni.cbIdx=0;niComboShow('${kind}')" onfocus="niComboShow('${kind}')" onblur="setTimeout(()=>niComboHide('${kind}'),150)" onkeydown="niComboKey(event,'${kind}')">
     <div class="ni-cb-list" id="niCbList_${kind}" style="display:none"></div></div>`;
 }
 function niComboSource(kind) {
   const R = _ni.ref;
+  if (kind === 'oset') return R.optionSets.filter(o => !_ni.f.optionSetIds.includes(o.id)).map(o => ({ id: o.id, name: o.name || '', sku: '' }));
   if (kind === 'tpl') return R.items.map(i => ({ id: i.id, name: i.name || '', sku: i.sku || '', tag: i.status && i.status !== 'Active' ? ['off', i.status] : null }));
   const rank = { Material: 0, Supplies: 1, Product: 2 };   // raw materials first, finished/semi-finished products last
   return R.materials.slice().sort((a, b) => (rank[a.type] ?? 3) - (rank[b.type] ?? 3) || (a.name || '').localeCompare(b.name || ''))
@@ -20634,14 +20633,24 @@ function niComboKey(e, kind) {
 }
 function niComboPick(kind, id) {
   _ni.cbIdx = 0; niComboHide(kind);
+  if (kind === 'oset') { _ni.f.optionSetIds.push(id); niRender(); setTimeout(() => document.getElementById('niCb_oset')?.focus(), 0); return; }
   if (kind === 'tpl') niPickTemplate(id); else { niAddMat(id); setTimeout(() => document.getElementById('niCb_mat')?.focus(), 0); }
 }
 
-function niToggle(k, id, on) { const s = new Set(_ni.f[k]); on ? s.add(id) : s.delete(id); _ni.f[k] = [...s]; }
-function niFilterChips(q) {
-  q = q.toLowerCase();
-  document.querySelectorAll('#niOsets label').forEach(l => { l.style.display = l.textContent.toLowerCase().includes(q) ? '' : 'none'; });
+// Picked option sets as removable chips (in the order they show on the POS) + a search box to add more
+function niOsetHtml() {
+  const R = _ni.ref, ids = _ni.f.optionSetIds;
+  const name = id => (R.optionSets.find(o => o.id === id) || {}).name || id;
+  const chip = (id, i) => `<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;border:1px solid var(--blue,#3b82f6);background:#eff6ff;border-radius:14px;font-size:12px">
+      <span class="pc-muted" style="font-size:11px">${i + 1}</span>${pcEsc(name(id))}
+      ${i ? `<button class="ex-link" title="Move up" style="padding:0 2px" onclick="niOsetMove(${i},-1)">↑</button>` : ''}
+      <button class="ex-link" title="Remove" style="padding:0 2px" onclick="_ni.f.optionSetIds.splice(${i},1);niRender()">✕</button></span>`;
+  return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${ids.length ? ids.map(chip).join('') : '<span class="pc-muted">None picked</span>'}</div>
+    ${niComboHtml('oset', `+ Add option set: type e.g. scoop, flavour, add on… (${R.optionSets.length} in Rista)`)}`;
 }
+function niOsetMove(i, d) { const a = _ni.f.optionSetIds; [a[i + d], a[i]] = [a[i], a[i + d]]; niRender(); }
+
+function niToggle(k, id, on) { const s = new Set(_ni.f[k]); on ? s.add(id) : s.delete(id); _ni.f[k] = [...s]; }
 
 // Columns = the channels we actually sell on (list agreed with Ajay, 4 Dec); a cell only where that book has the channel
 function niPriceGrid() {
