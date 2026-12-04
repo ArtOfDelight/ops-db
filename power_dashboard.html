@@ -20540,16 +20540,15 @@ function niFormHtml() {
   const chips = (k, list) => `<div style="display:flex;flex-wrap:wrap;gap:6px">${list.map(x => `<label class="pc-chip" style="display:inline-flex;gap:4px;align-items:center;padding:3px 8px;border:1px solid var(--border);border-radius:12px;font-size:12px;cursor:pointer"><input type="checkbox" ${f[k].includes(x.id) ? 'checked' : ''} onchange="niToggle('${k}','${x.id}',this.checked)">${pcEsc(x.name)}</label>`).join('')}</div>`;
   const cat = R.categories.find(c => c.id === f.categoryId);
   const catalogCats = R.categories.filter(c => (c.types || []).includes('catalog'));
-  return `
+  return `${NI_CB_CSS}
   <div class="ex-card"><h3>1 · Start from a similar item <span class="pc-muted">copies its category, tags, taxes, charges, option sets, prices and BOM; you change what's different</span></h3>
-    <input class="ex-in" list="niTplList" placeholder="Search an existing item, e.g. Strawberry Beds Nutella…" value="${pcEsc(f.templateName)}" onchange="niPickTemplate(this.value)">
-    <datalist id="niTplList">${R.items.map(i => `<option value="${pcEsc(i.name)} · ${pcEsc(i.sku || '')}">`).join('')}</datalist>
-    ${f.templateId ? `<div class="pc-muted" style="margin-top:6px">Template: <b>${pcEsc(f.templateName)}</b></div>` : ''}
+    ${f.templateId ? `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><span>Copied from <b>${pcEsc(f.templateName)}</b></span><span class="pc-muted">pick another to replace it</span></div>` : ''}
+    ${niComboHtml('tpl', 'Type to search an existing item by name or SKU…')}
   </div>
   <div class="ex-card"><h3>2 · Item details <span class="pc-muted">SKU is picked automatically (next free: ${pcEsc(R.next_sku)}) · created as <b>Inactive</b></span></h3>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
-      ${inp('name', 'Item name *', 'Strawberry Beds Nutella Ice Cream Sundae')}${inp('shortName', 'Short name', 'shown on KOT / bill')}
-      ${sel('nature', 'Nature of item *', R.natures.map(n => ({ id: n, name: n })))}${inp('displayOrder', 'Display order', '11', 'number')}
+      ${inp('name', 'Item name *', 'Full name, as on the menu')}${inp('shortName', 'Short name', 'Optional: shown on KOT / bill')}
+      ${sel('nature', 'Nature of item *', R.natures.map(n => ({ id: n, name: n })))}${inp('displayOrder', 'Display order', 'Optional', 'number')}
       ${sel('categoryId', 'Category *', catalogCats, "_ni.f.subCategoryId='';niRender()")}
       ${cat && cat.subs.length ? sel('subCategoryId', 'Subcategory', cat.subs) : `<div>${lbl('Subcategory')}<div class="pc-muted" style="padding:8px 0">${cat ? 'None in this category' : 'Pick a category first'}</div></div>`}
       ${sel('brandId', 'Item brand', R.brands)}
@@ -20559,7 +20558,7 @@ function niFormHtml() {
   <div class="ex-card"><h3>3 · Image <span class="pc-muted">JPEG/PNG, shrunk below 200 KB before upload</span></h3>
     <div style="display:flex;gap:12px;align-items:center">
       ${f.image ? `<img src="${pcEsc(f.image.preview || f.image.url || '')}" style="width:90px;height:90px;object-fit:cover;border-radius:8px;border:1px solid var(--border)">` : ''}
-      <input type="file" accept="image/jpeg,image/png" onchange="niImage(this.files[0])">
+      <label class="ex-btn" style="cursor:pointer">${f.image ? 'Change image' : '⬆ Choose image'}<input type="file" accept="image/jpeg,image/png" style="display:none" onchange="niImage(this.files[0])"></label>
       ${f.image ? `<span class="pc-muted">✅ Uploaded to Rista</span> <button class="ex-link" onclick="_ni.f.image=null;niRender()">Remove</button>` : ''}
     </div>
   </div>
@@ -20576,6 +20575,67 @@ function niFormHtml() {
   <div class="ex-card">${_ni.confirm ? niConfirmHtml() : `<button class="ex-btn pri" onclick="niReview()">Review</button> <button class="ex-link" onclick="if(confirm('Clear the form?')){_ni.f=niBlank(_ni.ref);niRender()}">Clear form</button>`}</div>`;
 }
 
+// Searchable picker (replaces <datalist>, which dumps every option in a huge native popup)
+const NI_CB_CSS = `<style>
+.ni-cb{position:relative}
+.ni-cb-list{position:absolute;left:0;right:0;top:100%;z-index:60;margin-top:4px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);max-height:320px;overflow-y:auto}
+.ni-cb-row{display:flex;align-items:baseline;gap:8px;padding:8px 12px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--border-1,#f1f1f1)}
+.ni-cb-row:last-child{border-bottom:0}
+.ni-cb-row:hover,.ni-cb-row.on{background:var(--surface-2,#f4f6fb)}
+.ni-cb-row .sku{color:var(--ink-3);font-size:11px;margin-left:auto;white-space:nowrap}
+.ni-cb-tag{font-size:10px;font-weight:600;padding:1px 6px;border-radius:8px;background:#eef2ff;color:#4338ca;white-space:nowrap}
+.ni-cb-tag.prod{background:#fef3c7;color:#92400e}.ni-cb-tag.off{background:#f3f4f6;color:#6b7280}
+.ni-cb-empty{padding:10px 12px;color:var(--ink-3);font-size:12px}
+</style>`;
+function niComboHtml(kind, ph) {
+  return `<div class="ni-cb"><input class="ex-in" id="niCb_${kind}" placeholder="${ph}" autocomplete="off"
+    oninput="_ni.cbIdx=0;niComboShow('${kind}')" onfocus="niComboShow('${kind}')" onblur="setTimeout(()=>niComboHide('${kind}'),150)" onkeydown="niComboKey(event,'${kind}')">
+    <div class="ni-cb-list" id="niCbList_${kind}" style="display:none"></div></div>`;
+}
+function niComboSource(kind) {
+  const R = _ni.ref;
+  if (kind === 'tpl') return R.items.map(i => ({ id: i.id, name: i.name || '', sku: i.sku || '', tag: i.status && i.status !== 'Active' ? ['off', i.status] : null }));
+  const rank = { Material: 0, Supplies: 1, Product: 2 };   // raw materials first, finished/semi-finished products last
+  return R.materials.slice().sort((a, b) => (rank[a.type] ?? 3) - (rank[b.type] ?? 3) || (a.name || '').localeCompare(b.name || ''))
+    .map(m => ({ id: m.id, name: m.name || '', sku: m.sku || '', unit: m.unit,
+                 tag: m.type === 'Product' ? ['prod', 'Product'] : m.type === 'Supplies' ? ['', 'Packaging/supplies'] : null }));
+}
+function niComboMatches(kind) {
+  const q = (document.getElementById('niCb_' + kind)?.value || '').toLowerCase().trim();
+  if (!q) return null;
+  const toks = q.split(/\s+/);
+  const used = kind === 'mat' ? new Set(_ni.f.bom.map(m => m.id)) : new Set();
+  return niComboSource(kind).filter(x => !used.has(x.id) && toks.every(t => (x.name + ' ' + x.sku).toLowerCase().includes(t))).slice(0, 40);
+}
+function niComboShow(kind) {
+  const box = document.getElementById('niCbList_' + kind); if (!box) return;
+  const hits = niComboMatches(kind);
+  _ni.cbHits = hits || [];
+  box.style.display = 'block';
+  // open upwards when there isn't room below (the BOM picker sits at the bottom of the page)
+  const r = document.getElementById('niCb_' + kind).getBoundingClientRect();
+  const up = window.innerHeight - r.bottom < 330 && r.top > 330;
+  box.style.top = up ? 'auto' : '100%'; box.style.bottom = up ? '100%' : 'auto';
+  box.style.marginTop = up ? '0' : '4px'; box.style.marginBottom = up ? '4px' : '0';
+  if (!hits) { box.innerHTML = `<div class="ni-cb-empty">Type at least one word of the name or the SKU</div>`; return; }
+  if (!hits.length) { box.innerHTML = `<div class="ni-cb-empty">Nothing matches</div>`; return; }
+  const idx = Math.min(_ni.cbIdx || 0, hits.length - 1);
+  box.innerHTML = hits.map((x, i) => `<div class="ni-cb-row ${i === idx ? 'on' : ''}" onmousedown="event.preventDefault();niComboPick('${kind}','${x.id}')">
+    <span>${pcEsc(x.name)}</span>${x.tag ? `<span class="ni-cb-tag ${x.tag[0]}">${pcEsc(x.tag[1])}</span>` : ''}
+    <span class="sku">${x.sku ? 'SKU ' + pcEsc(x.sku) : ''}${x.unit ? ' · ' + pcEsc(x.unit) : ''}</span></div>`).join('');
+}
+function niComboHide(kind) { const box = document.getElementById('niCbList_' + kind); if (box) box.style.display = 'none'; }
+function niComboKey(e, kind) {
+  const n = (_ni.cbHits || []).length;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!n) return; _ni.cbIdx = ((_ni.cbIdx || 0) + (e.key === 'ArrowDown' ? 1 : -1) + n) % n; niComboShow(kind); }
+  else if (e.key === 'Enter') { e.preventDefault(); if (n) niComboPick(kind, _ni.cbHits[Math.min(_ni.cbIdx || 0, n - 1)].id); }
+  else if (e.key === 'Escape') niComboHide(kind);
+}
+function niComboPick(kind, id) {
+  _ni.cbIdx = 0; niComboHide(kind);
+  if (kind === 'tpl') niPickTemplate(id); else { niAddMat(id); setTimeout(() => document.getElementById('niCb_mat')?.focus(), 0); }
+}
+
 function niToggle(k, id, on) { const s = new Set(_ni.f[k]); on ? s.add(id) : s.delete(id); _ni.f[k] = [...s]; }
 function niFilterChips(q) {
   q = q.toLowerCase();
@@ -20590,15 +20650,20 @@ function niPriceGrid() {
     .sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99) || a.localeCompare(b));
   const main = names.filter(n => order.includes(n)), more = names.filter(n => !order.includes(n));
   const cols = _ni.allChannels ? names : main;
+  const priced = b => b.channels.some(c => f.prices[`${b.groupId}|${c.channelId}`] != null);
+  const unused = R.priceBooks.filter(b => !(b.outlets || []).length && !priced(b));
+  const books = _ni.allBooks ? R.priceBooks : R.priceBooks.filter(b => !unused.includes(b));
   const cell = (b, n) => {
     const c = b.channels.find(x => x.name === n);
-    if (!c) return '<td style="color:var(--ink-3);text-align:center">·</td>';
+    if (!c) return '<td style="color:var(--ink-3);font-size:11px;vertical-align:middle" title="This price book has no such channel">n/a</td>';
     const k = `${b.groupId}|${c.channelId}`;
     return `<td><input class="ex-in" type="number" min="0" step="0.01" style="width:90px" value="${f.prices[k] ?? ''}" oninput="niPrice('${k}',this.value)"></td>`;
   };
   return `<div style="overflow-x:auto"><table class="pc-tbl"><thead><tr><th style="text-align:left">Price book</th>${cols.map(n => `<th>${pcEsc(n)}<div><input class="ex-in" type="number" placeholder="all" style="width:90px;margin-top:4px" onchange="niFillCol('${pcEsc(n)}',this.value)"></div></th>`).join('')}</tr></thead>
-    <tbody>${R.priceBooks.map(b => `<tr${(b.outlets || []).length ? '' : ' style="opacity:.55"'}><td><b>${pcEsc(b.name)}</b><div class="pc-muted" style="font-size:11px">${(b.outlets || []).length ? pcEsc(b.outlets.join(', ')) : 'no outlets use this'}</div></td>${cols.map(n => cell(b, n)).join('')}</tr>`).join('')}</tbody></table></div>
-    ${more.length ? `<button class="ex-link" style="margin-top:6px" onclick="_ni.allChannels=!_ni.allChannels;niRender()">${_ni.allChannels ? 'Show main channels only' : `Show ${more.length} more channels`}</button>` : ''}`;
+    <tbody>${books.map(b => `<tr${(b.outlets || []).length ? '' : ' style="opacity:.55"'}><td><b>${pcEsc(b.name)}</b><div class="pc-muted" style="font-size:11px">${(b.outlets || []).length ? pcEsc(b.outlets.join(', ')) : 'no outlets use this'}</div></td>${cols.map(n => cell(b, n)).join('')}</tr>`).join('')}</tbody></table></div>
+    <div style="display:flex;gap:16px;margin-top:6px">
+      ${more.length ? `<button class="ex-link" onclick="_ni.allChannels=!_ni.allChannels;niRender()">${_ni.allChannels ? 'Show main channels only' : `Show ${more.length} more channels`}</button>` : ''}
+      ${unused.length ? `<button class="ex-link" onclick="_ni.allBooks=!_ni.allBooks;niRender()">${_ni.allBooks ? 'Hide price books no outlet uses' : `Show ${unused.length} price books no outlet uses`}</button>` : ''}</div>`;
 }
 function niPrice(k, v) { if (v === '') delete _ni.f.prices[k]; else _ni.f.prices[k] = v; }
 function niFillCol(name, v) {
@@ -20608,25 +20673,24 @@ function niFillCol(name, v) {
 
 function niBomHtml() {
   const R = _ni.ref, f = _ni.f;
-  const rows = f.bom.map((m, i) => `<tr><td>${pcEsc(m.name)} <span class="pc-muted">${pcEsc(m.sku || '')} · stocked in ${pcEsc(m.unit || '')}</span></td>
+  const rows = f.bom.map((m, i) => `<tr><td>${pcEsc(m.name)}<div class="pc-muted" style="font-size:11px">SKU ${pcEsc(m.sku || '—')} · stocked in ${pcEsc(m.unit || '')}</div></td>
     <td><input class="ex-in" type="number" min="0" step="any" style="width:90px" value="${m.quantity ?? ''}" oninput="_ni.f.bom[${i}].quantity=this.value"></td>
-    <td><select class="ex-in" onchange="_ni.f.bom[${i}].consumptionUnit=this.value">${[...new Set([m.consumptionUnit, m.unit, ...NI_UNITS].filter(Boolean))].map(u => `<option ${u === (m.consumptionUnit || m.unit) ? 'selected' : ''}>${u}</option>`).join('')}</select></td>
+    <td><select class="ex-in" style="width:90px" onchange="_ni.f.bom[${i}].consumptionUnit=this.value">${[...new Set([m.consumptionUnit, m.unit, ...NI_UNITS].filter(Boolean))].map(u => `<option ${u === (m.consumptionUnit || m.unit) ? 'selected' : ''}>${u}</option>`).join('')}</select></td>
     <td><input class="ex-in" type="number" min="1" max="100" style="width:70px" value="${m.yield ?? 100}" oninput="_ni.f.bom[${i}].yield=this.value"></td>
     <td><button class="ex-link" onclick="_ni.f.bom.splice(${i},1);niRender()">✕</button></td></tr>`).join('');
-  return `<table class="pc-tbl"><thead><tr><th style="text-align:left">Ingredient</th><th>Qty per item</th><th>Unit</th><th>Yield %</th><th></th></tr></thead>
+  return `<table class="pc-tbl"><thead><tr><th style="text-align:left;width:50%">Ingredient</th><th>Qty per item</th><th>Unit</th><th>Yield %</th><th></th></tr></thead>
     <tbody>${rows || '<tr><td colspan="5" class="pc-muted">No ingredients yet. Pick a template above to copy its BOM, or add below.</td></tr>'}</tbody></table>
-    <input class="ex-in" list="niMatList" placeholder="+ Add ingredient (search name or SKU)…" style="margin-top:8px" onchange="niAddMat(this.value);this.value=''">
-    <datalist id="niMatList">${R.materials.map(m => `<option value="${pcEsc(m.name)} · ${pcEsc(m.sku || '')}">${m.type}</option>`).join('')}</datalist>`;
+    <div style="margin-top:8px">${niComboHtml('mat', '+ Add ingredient: type a name or SKU…')}</div>`;
 }
-function niAddMat(v) {
-  const m = _ni.ref.materials.find(x => `${x.name} · ${x.sku || ''}` === v);
+function niAddMat(id) {
+  const m = _ni.ref.materials.find(x => x.id === id);
   if (!m) return;
   _ni.f.bom.push({ id: m.id, name: m.name, sku: m.sku, unit: m.unit, quantity: '', consumptionUnit: m.unit === 'kg' ? 'g' : m.unit === 'l' ? 'ml' : m.unit, yield: 100 });
   niRender();
 }
 
-async function niPickTemplate(v) {
-  const it = _ni.ref.items.find(i => `${i.name} · ${i.sku || ''}` === v);
+async function niPickTemplate(id) {
+  const it = _ni.ref.items.find(i => i.id === id);
   if (!it) return;
   niSetMsg('Loading template from Rista…');
   try {
