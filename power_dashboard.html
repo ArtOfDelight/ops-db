@@ -20480,6 +20480,262 @@ function rpHistoryHtml() {
   </tbody></table></div>`;
 }
 
+/* ════════════════ RISTA NEW ITEM ════════════════
+   Backend: /api/admin/rista-items (rista_items.py) → Rista dashboard /bn/item/save + /bn/inventory/productdef.
+   Copies a similar item as the template, swaps in the form, creates it INACTIVE with the next free SKU,
+   saves the BOM, reads both back. Never syncs to Swiggy/Zomato: switching on stays manual. */
+const _ni = { view: 'new', ref: null, f: null, tq: '', mq: '', busy: false, confirm: false, result: null, history: [], msg: '' };
+const NI_UNITS = ['g', 'kg', 'ml', 'l', 'ea', 'pc', 'packet'];
+
+async function niApi(method, path, body) {
+  const r = await fetch(`${API}/api/admin/rista-items${path}`, {
+    method, headers: { Authorization: `Bearer ${_lsToken}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  let d = {}; try { d = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : `HTTP ${r.status}`);
+  return d;
+}
+
+function niBlank(ref) {
+  const byName = (list, n) => (list.find(x => (x.name || '').toLowerCase() === n.toLowerCase()) || {}).id;
+  return {
+    templateId: '', templateName: '', name: '', shortName: '', description: '', nature: 'Goods', displayOrder: '',
+    categoryId: '', subCategoryId: '', brandId: byName(ref.brands, 'AOD') || '',
+    tagIds: [], chargeIds: [byName(ref.charges, 'Packing Charge 7%')].filter(Boolean),
+    taxIds: [byName(ref.taxes, 'CGST2.5'), byName(ref.taxes, 'SGST2.5')].filter(Boolean),
+    optionSetIds: [], prices: {}, bom: [], image: null,
+  };
+}
+
+async function niLoad(refresh) {
+  if (_ni.view === 'history') {
+    try { _ni.history = (await niApi('GET', '/history')).history || []; } catch (e) { _ni.msg = e.message; }
+    return niRender();
+  }
+  if (!_ni.ref || refresh) {
+    const body = document.getElementById('pageBody');
+    body.innerHTML = rsHeader('', '') + '<div class="ex-empty">Loading categories, tags, price books and ingredients from Rista… (~20s)</div>';
+    try { _ni.ref = await niApi('GET', `/reference${refresh ? '?refresh=true' : ''}`); }
+    catch (e) { if (_currentPage === 'ristastock' && _rs.tab === 'newitem') body.innerHTML = rsHeader('', '') + errBox(pcEsc(e.message)); return; }
+  }
+  if (!_ni.f) _ni.f = niBlank(_ni.ref);
+  niRender();
+}
+
+function niRender() {
+  const body = document.getElementById('pageBody');
+  if (!body || _currentPage !== 'ristastock' || _rs.tab !== 'newitem') return;
+  const tab = (v, l) => `<button class="cmp-ftab ${_ni.view === v ? 'active' : ''}" onclick="_ni.view='${v}';_ni.msg='';niLoad()">${l}</button>`;
+  body.innerHTML = rsHeader(tab('new', 'New') + tab('history', 'History'), `<span class="pc-muted" id="niMsg">${pcEsc(_ni.msg)}</span>`)
+    + (_ni.view === 'history' ? niHistoryHtml() : _ni.result ? niResultHtml() : niFormHtml());
+}
+function niSetMsg(m) { _ni.msg = m; const el = document.getElementById('niMsg'); if (el) el.textContent = m; }
+
+function niFormHtml() {
+  const R = _ni.ref, f = _ni.f;
+  const lbl = t => `<div class="ex-lbl" style="margin-bottom:4px">${t}</div>`;
+  const inp = (k, t, ph, type) => `<div>${lbl(t)}<input class="ex-in" ${type ? `type="${type}"` : ''} value="${pcEsc(f[k])}" placeholder="${ph || ''}" oninput="_ni.f.${k}=this.value"></div>`;
+  const sel = (k, t, list, after) => `<div>${lbl(t)}<select class="ex-in" onchange="_ni.f.${k}=this.value;${after || ''}"><option value="">—</option>${list.map(x => `<option value="${x.id}" ${f[k] === x.id ? 'selected' : ''}>${pcEsc(x.name)}</option>`).join('')}</select></div>`;
+  const chips = (k, list) => `<div style="display:flex;flex-wrap:wrap;gap:6px">${list.map(x => `<label class="pc-chip" style="display:inline-flex;gap:4px;align-items:center;padding:3px 8px;border:1px solid var(--border);border-radius:12px;font-size:12px;cursor:pointer"><input type="checkbox" ${f[k].includes(x.id) ? 'checked' : ''} onchange="niToggle('${k}','${x.id}',this.checked)">${pcEsc(x.name)}</label>`).join('')}</div>`;
+  const cat = R.categories.find(c => c.id === f.categoryId);
+  const catalogCats = R.categories.filter(c => (c.types || []).includes('catalog'));
+  return `
+  <div class="ex-card"><h3>1 · Start from a similar item <span class="pc-muted">copies its category, tags, taxes, charges, option sets, prices and BOM; you change what's different</span></h3>
+    <input class="ex-in" list="niTplList" placeholder="Search an existing item, e.g. Strawberry Beds Nutella…" value="${pcEsc(f.templateName)}" onchange="niPickTemplate(this.value)">
+    <datalist id="niTplList">${R.items.map(i => `<option value="${pcEsc(i.name)} · ${pcEsc(i.sku || '')}">`).join('')}</datalist>
+    ${f.templateId ? `<div class="pc-muted" style="margin-top:6px">Template: <b>${pcEsc(f.templateName)}</b></div>` : ''}
+  </div>
+  <div class="ex-card"><h3>2 · Item details <span class="pc-muted">SKU is picked automatically (next free: ${pcEsc(R.next_sku)}) · created as <b>Inactive</b></span></h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
+      ${inp('name', 'Item name *', 'Strawberry Beds Nutella Ice Cream Sundae')}${inp('shortName', 'Short name', 'shown on KOT / bill')}
+      ${sel('nature', 'Nature of item *', R.natures.map(n => ({ id: n, name: n })))}${inp('displayOrder', 'Display order', '11', 'number')}
+      ${sel('categoryId', 'Category *', catalogCats, "_ni.f.subCategoryId='';niRender()")}
+      ${cat && cat.subs.length ? sel('subCategoryId', 'Subcategory', cat.subs) : `<div>${lbl('Subcategory')}<div class="pc-muted" style="padding:8px 0">${cat ? 'None in this category' : 'Pick a category first'}</div></div>`}
+      ${sel('brandId', 'Item brand', R.brands)}
+    </div>
+    <div style="margin-top:10px">${lbl('Description')}<textarea class="ex-in" rows="2" oninput="_ni.f.description=this.value">${pcEsc(f.description)}</textarea></div>
+  </div>
+  <div class="ex-card"><h3>3 · Image <span class="pc-muted">JPEG/PNG, shrunk below 200 KB before upload</span></h3>
+    <div style="display:flex;gap:12px;align-items:center">
+      ${f.image ? `<img src="${pcEsc(f.image.preview || f.image.url || '')}" style="width:90px;height:90px;object-fit:cover;border-radius:8px;border:1px solid var(--border)">` : ''}
+      <input type="file" accept="image/jpeg,image/png" onchange="niImage(this.files[0])">
+      ${f.image ? `<span class="pc-muted">✅ Uploaded to Rista</span> <button class="ex-link" onclick="_ni.f.image=null;niRender()">Remove</button>` : ''}
+    </div>
+  </div>
+  <div class="ex-card"><h3>4 · Tags, taxes, charges, option sets</h3>
+    ${lbl('Tags')}${chips('tagIds', R.tags)}
+    <div style="margin-top:10px">${lbl('Taxes')}${chips('taxIds', R.taxes)}</div>
+    <div style="margin-top:10px">${lbl('Charges')}${chips('chargeIds', R.charges)}</div>
+    <div style="margin-top:10px">${lbl('Option sets / variants')}
+      <input class="ex-in" placeholder="Filter option sets…" oninput="niFilterChips(this.value)" style="margin-bottom:6px">
+      <div id="niOsets">${chips('optionSetIds', R.optionSets)}</div></div>
+  </div>
+  <div class="ex-card"><h3>5 · Selling price per price book × channel <span class="pc-muted">blank = not sold there · Magicpin/DotPe/Tipplr/uEngage/Ownly follow AOD Swiggy</span></h3>${niPriceGrid()}</div>
+  <div class="ex-card"><h3>6 · BOM (recipe) <span class="pc-muted">deducted from stock on every sale</span></h3>${niBomHtml()}</div>
+  <div class="ex-card">${_ni.confirm ? niConfirmHtml() : `<button class="ex-btn pri" onclick="niReview()">Review</button> <button class="ex-link" onclick="if(confirm('Clear the form?')){_ni.f=niBlank(_ni.ref);niRender()}">Clear form</button>`}</div>`;
+}
+
+function niToggle(k, id, on) { const s = new Set(_ni.f[k]); on ? s.add(id) : s.delete(id); _ni.f[k] = [...s]; }
+function niFilterChips(q) {
+  q = q.toLowerCase();
+  document.querySelectorAll('#niOsets label').forEach(l => { l.style.display = l.textContent.toLowerCase().includes(q) ? '' : 'none'; });
+}
+
+// Columns = channels across all price books; a cell only where that book has that channel
+function niPriceGrid() {
+  const R = _ni.ref, f = _ni.f;
+  const order = ['AOD Dine In', 'AOD Takeaway', 'AOD Swiggy', 'AOD Zomato'];
+  const names = [...new Set(R.priceBooks.flatMap(b => b.channels.map(c => c.name)))]
+    .sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99) || a.localeCompare(b));
+  const main = names.filter(n => order.includes(n)), more = names.filter(n => !order.includes(n));
+  const cols = _ni.allChannels ? names : main;
+  const cell = (b, n) => {
+    const c = b.channels.find(x => x.name === n);
+    if (!c) return '<td style="color:var(--ink-3);text-align:center">·</td>';
+    const k = `${b.groupId}|${c.channelId}`;
+    return `<td><input class="ex-in" type="number" min="0" step="0.01" style="width:90px" value="${f.prices[k] ?? ''}" oninput="niPrice('${k}',this.value)"></td>`;
+  };
+  return `<div style="overflow-x:auto"><table class="pc-tbl"><thead><tr><th style="text-align:left">Price book</th>${cols.map(n => `<th>${pcEsc(n)}<div><input class="ex-in" type="number" placeholder="all" style="width:90px;margin-top:4px" onchange="niFillCol('${pcEsc(n)}',this.value)"></div></th>`).join('')}</tr></thead>
+    <tbody>${R.priceBooks.map(b => `<tr><td><b>${pcEsc(b.name)}</b></td>${cols.map(n => cell(b, n)).join('')}</tr>`).join('')}</tbody></table></div>
+    ${more.length ? `<button class="ex-link" style="margin-top:6px" onclick="_ni.allChannels=!_ni.allChannels;niRender()">${_ni.allChannels ? 'Show main channels only' : `Show ${more.length} more channels`}</button>` : ''}`;
+}
+function niPrice(k, v) { if (v === '') delete _ni.f.prices[k]; else _ni.f.prices[k] = v; }
+function niFillCol(name, v) {
+  _ni.ref.priceBooks.forEach(b => { const c = b.channels.find(x => x.name === name); if (c) niPrice(`${b.groupId}|${c.channelId}`, v); });
+  niRender();
+}
+
+function niBomHtml() {
+  const R = _ni.ref, f = _ni.f;
+  const rows = f.bom.map((m, i) => `<tr><td>${pcEsc(m.name)} <span class="pc-muted">${pcEsc(m.sku || '')} · stocked in ${pcEsc(m.unit || '')}</span></td>
+    <td><input class="ex-in" type="number" min="0" step="any" style="width:90px" value="${m.quantity ?? ''}" oninput="_ni.f.bom[${i}].quantity=this.value"></td>
+    <td><select class="ex-in" onchange="_ni.f.bom[${i}].consumptionUnit=this.value">${[...new Set([m.consumptionUnit, m.unit, ...NI_UNITS].filter(Boolean))].map(u => `<option ${u === (m.consumptionUnit || m.unit) ? 'selected' : ''}>${u}</option>`).join('')}</select></td>
+    <td><input class="ex-in" type="number" min="1" max="100" style="width:70px" value="${m.yield ?? 100}" oninput="_ni.f.bom[${i}].yield=this.value"></td>
+    <td><button class="ex-link" onclick="_ni.f.bom.splice(${i},1);niRender()">✕</button></td></tr>`).join('');
+  return `<table class="pc-tbl"><thead><tr><th style="text-align:left">Ingredient</th><th>Qty per item</th><th>Unit</th><th>Yield %</th><th></th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="5" class="pc-muted">No ingredients yet. Pick a template above to copy its BOM, or add below.</td></tr>'}</tbody></table>
+    <input class="ex-in" list="niMatList" placeholder="+ Add ingredient (search name or SKU)…" style="margin-top:8px" onchange="niAddMat(this.value);this.value=''">
+    <datalist id="niMatList">${R.materials.map(m => `<option value="${pcEsc(m.name)} · ${pcEsc(m.sku || '')}">${m.type}</option>`).join('')}</datalist>`;
+}
+function niAddMat(v) {
+  const m = _ni.ref.materials.find(x => `${x.name} · ${x.sku || ''}` === v);
+  if (!m) return;
+  _ni.f.bom.push({ id: m.id, name: m.name, sku: m.sku, unit: m.unit, quantity: '', consumptionUnit: m.unit === 'kg' ? 'g' : m.unit === 'l' ? 'ml' : m.unit, yield: 100 });
+  niRender();
+}
+
+async function niPickTemplate(v) {
+  const it = _ni.ref.items.find(i => `${i.name} · ${i.sku || ''}` === v);
+  if (!it) return;
+  niSetMsg('Loading template from Rista…');
+  try {
+    const t = await niApi('GET', `/template/${it.id}`);
+    const f = _ni.f;
+    Object.assign(f, {
+      templateId: t.id, templateName: t.name, nature: t.nature || f.nature, categoryId: t.categoryId || '',
+      subCategoryId: t.subCategoryId || '', brandId: t.brandId || f.brandId, tagIds: t.tagIds, chargeIds: t.chargeIds,
+      taxIds: t.taxIds, optionSetIds: t.optionSetIds, displayOrder: t.displayOrder ?? f.displayOrder,
+      // only cells the grid shows (inherited channels like Magicpin follow AOD Swiggy)
+      prices: Object.fromEntries(t.prices.filter(p => p.price != null && _ni.ref.priceBooks.some(b => b.groupId === p.groupId && b.channels.some(c => c.channelId === p.channelId)))
+        .map(p => [`${p.groupId}|${p.channelId}`, p.price])),
+      bom: t.bom.map(m => ({ ...m, unit: m.unit })),
+    });
+    niSetMsg('');
+  } catch (e) { niSetMsg(e.message); return; }
+  niRender();
+}
+
+// Shrink to ≤1080 px wide and below 200 KB (Rista drops bigger files silently), then upload
+async function niImage(file) {
+  if (!file) return;
+  niSetMsg('Preparing image…');
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
+    const c = document.createElement('canvas');
+    let w = Math.min(img.width, 1080), data = '';
+    for (let q = 0.9, tries = 0; tries < 12; tries++) {
+      c.width = w; c.height = Math.round(img.height * w / img.width);
+      const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+      data = c.toDataURL('image/jpeg', q);
+      if (data.length * 3 / 4 < 195 * 1024) break;
+      if (q > 0.55) q -= 0.1; else w = Math.round(w * 0.8);
+    }
+    niSetMsg('Uploading image to Rista… (up to 30s)');
+    const r = await niApi('POST', '/image', { name: _ni.f.name || file.name.replace(/\.[^.]+$/, ''), data });
+    _ni.f.image = { ...r, preview: data };
+    niSetMsg('');
+  } catch (e) { niSetMsg('Image: ' + (e.message || 'could not read the file')); return; }
+  niRender();
+}
+
+function niPayload() {
+  const f = _ni.f;
+  return {
+    templateId: f.templateId, name: f.name.trim(), shortName: f.shortName.trim(), description: f.description.trim(),
+    nature: f.nature, displayOrder: f.displayOrder, categoryId: f.categoryId, subCategoryId: f.subCategoryId,
+    brandId: f.brandId, tagIds: f.tagIds, chargeIds: f.chargeIds, taxIds: f.taxIds, optionSetIds: f.optionSetIds,
+    prices: Object.entries(f.prices).filter(([, v]) => v !== '' && v != null).map(([k, v]) => { const [groupId, channelId] = k.split('|'); return { groupId, channelId, price: Number(v) }; }),
+    bom: f.bom.map(m => ({ id: m.id, name: m.name, quantity: Number(m.quantity), consumptionUnit: m.consumptionUnit, yield: Number(m.yield || 100) })),
+    image: f.image ? { imageDataId: f.image.imageDataId, imageFormat: f.image.imageFormat } : null,
+  };
+}
+
+function niReview() {
+  const p = niPayload(), errs = [];
+  if (!p.templateId) errs.push('Pick a similar item to start from (step 1)');
+  if (!p.name) errs.push('Item name is required');
+  if (!p.categoryId) errs.push('Pick a category');
+  if (!p.prices.length) errs.push('Enter at least one price');
+  if (p.prices.some(x => !(x.price > 0))) errs.push('Prices must be above 0');
+  if (p.bom.some(m => !(m.quantity > 0))) errs.push('Every BOM line needs a quantity above 0');
+  if (errs.length) { niSetMsg(errs.join(' · ')); return; }
+  _ni.confirm = true; niSetMsg(''); niRender();
+}
+
+function niConfirmHtml() {
+  const p = niPayload(), R = _ni.ref;
+  const nm = (list, ids) => ids.map(id => (list.find(x => x.id === id) || {}).name || id).join(', ') || '—';
+  const books = new Set(p.prices.map(x => x.groupId)).size;
+  return `<h3>Create <b>${pcEsc(p.name)}</b> in live Rista?</h3>
+    <div class="pc-muted" style="line-height:1.7">
+      SKU <b>${pcEsc(R.next_sku)}</b> (re-checked at save) · <b>Inactive</b> · ${pcEsc(nm(R.categories, [p.categoryId]))}<br>
+      Tags: ${pcEsc(nm(R.tags, p.tagIds))} · Taxes: ${pcEsc(nm(R.taxes, p.taxIds))} · Charges: ${pcEsc(nm(R.charges, p.chargeIds))}<br>
+      Option sets: ${pcEsc(nm(R.optionSets, p.optionSetIds))}<br>
+      ${p.prices.length} price line${p.prices.length === 1 ? '' : 's'} across ${books} price book${books === 1 ? '' : 's'} · BOM: ${p.bom.length} ingredient${p.bom.length === 1 ? '' : 's'} · Image: ${p.image ? 'yes' : 'no'}<br>
+      Nothing is pushed to Swiggy/Zomato. Switch it on in Rista when ready.</div>
+    <div style="margin-top:10px"><button class="ex-btn pri" id="niGo" ${_ni.busy ? 'disabled' : ''} onclick="niCreate()">${_ni.busy ? 'Creating…' : 'Create in Rista'}</button>
+      <button class="ex-link" onclick="_ni.confirm=false;niRender()">Back</button></div>`;
+}
+
+async function niCreate() {
+  if (_ni.busy) return;
+  _ni.busy = true; niRender(); niSetMsg('Creating item, then BOM, then reading both back…');
+  try { _ni.result = await niApi('POST', '/create', niPayload()); _ni.msg = ''; }
+  catch (e) { _ni.msg = e.message; }
+  _ni.busy = false; _ni.confirm = false; niRender();
+}
+
+function niResultHtml() {
+  const r = _ni.result;
+  const steps = (r.steps || []).map(s => `<li>${s.ok ? '✅' : '⚠️'} ${s.step === 'item' ? 'Item read back' : 'BOM read back'}${(s.problems || []).length ? ': ' + pcEsc(s.problems.join('; ')) : ''}</li>`).join('');
+  return `<div class="ex-card"><h3>${r.ok ? '✅ Created' : r.item_id ? '⚠️ Created with problems' : '❌ Not created'}: ${pcEsc(r.name)}</h3>
+    ${r.item_id ? `<div>SKU <b>${pcEsc(r.sku)}</b> · Inactive · Rista id <span class="mono">${pcEsc(r.item_id)}</span></div>` : ''}
+    ${r.error ? `<div style="color:var(--red);margin-top:6px">${pcEsc(r.error)}</div>` : ''}
+    <ul style="margin:8px 0 0 18px">${steps}</ul>
+    <div class="pc-muted" style="margin-top:8px">Next: stock at outlets in <b>Create stock</b>, then switch it on in Rista when it's ready.</div>
+    <div style="margin-top:10px"><button class="ex-btn pri" onclick="_ni.result=null;_ni.f=niBlank(_ni.ref);niLoad(true)">Create another</button>
+      ${r.item_id ? `<button class="ex-link" onclick="_rs.tab='create';_ni.result=null;renderRistaStockPage()">Create stock for it →</button>` : ''}</div></div>`;
+}
+
+function niHistoryHtml() {
+  if (!_ni.history.length) return '<div class="ex-empty">No items created from here yet.</div>';
+  return `<div class="ex-card"><table class="pc-tbl"><thead><tr><th style="text-align:left">When</th><th style="text-align:left">Item</th><th>SKU</th><th>Prices</th><th>BOM</th><th>Status</th></tr></thead><tbody>
+    ${_ni.history.map(h => `<tr><td>${pcEsc((h.at || '').slice(0, 16).replace('T', ' '))}</td><td>${pcEsc(h.name)}<div class="pc-muted">${pcEsc(h.by || '')}</div></td>
+      <td>${pcEsc(h.sku || '')}</td><td>${(h.prices || []).length}</td><td>${(h.bom || []).length}</td>
+      <td>${h.ok ? '✅' : h.item_id ? '⚠️' : '❌'} ${pcEsc(h.error || '')}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
 /* ════════════════ RISTA ITEM STOCK ════════════════
    Backend: /api/admin/rista-stock (rista_stock.py) → Rista /inventory/store/items.
    Creates stock records for existing items across outlets: pick items × outlets,
@@ -20503,6 +20759,7 @@ async function renderRistaStockPage() {
   const body = document.getElementById('pageBody');
   if (_rs.tab === 'bulk') return btLoad();
   if (_rs.tab === 'prices') return renderRistaPricesPage();
+  if (_rs.tab === 'newitem') return niLoad();
   if (_rs.tab === 'history') {
     try { _rs.history = (await rsApi('GET', '/history')).history; } catch (e) { _rs.msg = e.message; }
     return rsRender();
@@ -20525,11 +20782,11 @@ async function rsType(t, refresh) {
   rsRender();
 }
 
-// Rista Item Manager: main tabs (Create stock · Bulk transfers · Price changes) + the section's sub-tabs
+// Rista Item Manager: main tabs (New item · Create stock · Bulk transfers · Price changes) + the section's sub-tabs
 function rsHeader(sub, msg) {
   const main = (k, l, on, pre) => `<button class="cmp-ftab ${on ? 'active' : ''}" onclick="${pre || ''}rsGo('${k}')">${l}</button>`;
   const t = _rs.tab;
-  return `<div class="ex-bar"><div class="cmp-ftabs pc-tabs" style="margin:0">${main('create', 'Create stock', t === 'create' || t === 'history')}${main('bulk', 'Bulk transfers', t === 'bulk', "_bt.view='new';")}${opsdbCanSee('ristaprices') ? main('prices', 'Price changes', t === 'prices', "_rp.tab='edit';") : ''}</div>
+  return `<div class="ex-bar"><div class="cmp-ftabs pc-tabs" style="margin:0">${main('newitem', 'New item', t === 'newitem')}${main('create', 'Create stock', t === 'create' || t === 'history')}${main('bulk', 'Bulk transfers', t === 'bulk', "_bt.view='new';")}${opsdbCanSee('ristaprices') ? main('prices', 'Price changes', t === 'prices', "_rp.tab='edit';") : ''}</div>
       <div class="cmp-ftabs pc-tabs" style="margin:0 0 0 12px">${sub}</div>
       <span class="sp"></span>${msg}</div>`;
 }
