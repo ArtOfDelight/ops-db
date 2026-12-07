@@ -16435,7 +16435,7 @@ function spBalanceHtml(cfg) {
         <div class="sp-note" style="margin-top:6px">Suggestion only — update the roster by hand if you agree.</div></div>`;
   }
   return `<div class="sp-card" style="margin-bottom:10px">
-    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="tm-btn" onclick="spBalance()">⚖️ Balance staff</button>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="tm-btn" onclick="spBalance()">⚖️ Balance staff</button>${b && b.seg === _sp.seg ? `<button class="tm-btn ghost" onclick="_sp.bal=null;spDraw(document.getElementById('pageBody'))">↺ Reset to original</button>` : ''}
       <span class="sp-note">Suggests swaps between outlets so each has a balanced team</span></div>
     <div class="sp-note" style="margin-top:8px"><b>Rules</b><ol style="margin:4px 0 0 18px;padding:0">${spBalanceRules(cfg).map(r => `<li>${escHtml(r)}</li>`).join('')}</ol></div>
     ${res}</div>`;
