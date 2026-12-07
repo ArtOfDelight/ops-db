@@ -16203,7 +16203,7 @@ function lsDraw(body) {
 // ── 🏅 Staff Performance: 0–4 per metric × weight → /100 → A/B/C/D ──────────
 // Backend: /api/admin/staff-performance(+/config)?segment=cloud|dinein. Dine-in (RR/KOR)
 // uses the same metrics as cloud; its cards also list the teams on the floor + orders handled.
-const _sp = { seg: 'cloud', view: 'scores', data: null, cfg: null };
+const _sp = { seg: 'cloud', view: 'scores', data: null, cfg: null, bal: null };
 const SP_CSS = `<style>
   .sp-wrap{display:flex;flex-direction:column;gap:14px}
   .sp-tabs{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
@@ -16341,6 +16341,7 @@ function spScoresHtml() {
         <div class="sp-card"><div class="l">Trainee-alone shifts</div><div class="n" style="color:${aloneTotal ? 'var(--amber)' : 'var(--green)'}">${aloneTotal}</div></div>
       </div>
       <div class="sp-note" style="margin-bottom:8px">Points: A ${cfg.strength.points.A} · B ${cfg.strength.points.B} · C ${cfg.strength.points.C} · D ${cfg.strength.points.D} — trainees (*, joined in the last ${cfg.window_days} days, graded on data so far) A* ${cfg.strength.trainee_points.A} · B* ${cfg.strength.trainee_points.B} · C* ${cfg.strength.trainee_points.C} · D* ${cfg.strength.trainee_points.D}. Needed: ${cfg.strength.bands.map((b, i, arr) => `${b[0]}${arr[i + 1] ? '–' + arr[i + 1][0] : '+'} orders/day → ${b[1]}`).join(' · ')}</div>
+      ${spBalanceHtml(cfg)}
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px">${mix}</div></div>
     ${tierSec('A', `Score ${T.A}+`)}
     ${tierSec('B', `Score ${T.B}–${T.A - 0.1}`)}
@@ -16404,6 +16405,86 @@ function skSet(id, key, v) {
   _sk.dirty.add(id); skDraw(document.getElementById('pageBody'));
 }
 function skNote(id, val) { const x = _sk.data.skills[id] = _sk.data.skills[id] || {}; x.note = val.slice(0, 200); _sk.dirty.add(id); skDraw(document.getElementById('pageBody')); }
+// ── ⚖️ Balance: suggest staff swaps between outlets so each one is strong enough ──
+// Plan only — nothing is changed on the roster. Swaps keep every outlet's headcount.
+function spBalanceRules(cfg) {
+  const st = cfg.staffing || {};
+  return [
+    `Each outlet should reach the strength its orders/day need (${cfg.strength.bands.map((b, i, a) => `${b[0]}${a[i + 1] ? '–' + a[i + 1][0] : '+'} → ${b[1]}`).join(' · ')}).`,
+    `Every outlet keeps at least ${st.seniors || 2} senior${(st.seniors || 2) > 1 ? 's' : ''} (${(st.senior_tiers || ['A', 'B']).join('/')} tier, not trainees) where staff allow.`,
+    `No outlet is left with only trainees (*) — at least one non-trainee per outlet.`,
+    `Moves are one-for-one swaps, so each outlet keeps the same number of staff as on this week's roster.`,
+    `Fewest moves: a swap is only suggested if it makes things better; surplus strength is spread evenly after that.`,
+    `${_sp.seg === 'dinein' ? 'Dine-in staff only swap between RR and KOR.' : 'Cloud staff only swap between cloud outlets (RR/KOR stay as they are).'}`,
+  ];
+}
+function spBalanceHtml(cfg) {
+  const b = _sp.bal;
+  let res = '';
+  if (b && b.seg === _sp.seg) {
+    res = !b.moves.length ? `<div class="sp-note" style="margin-top:8px"><b style="color:var(--green)">✓ Already balanced — no swap improves it.</b></div>` :
+      `<div style="margin-top:10px"><b>${b.moves.length} swap${b.moves.length > 1 ? 's' : ''} suggested</b>
+        <table class="sp-t" style="margin-top:6px"><tr><th>#</th><th>Move</th><th></th><th>Move</th></tr>
+        ${b.moves.map((m, i) => `<tr><td>${i + 1}</td><td><span class="sp-tier sp-t${m.a.tier}" style="width:auto;min-width:22px;padding:0 3px;height:22px;line-height:22px;font-size:11px">${m.a.tier}${m.a.is_new ? '*' : ''}</span> <b>${escHtml(m.a.name)}</b> ${escHtml(m.from)} → ${escHtml(m.to)}</td><td>⇄</td>
+          <td><span class="sp-tier sp-t${m.b.tier}" style="width:auto;min-width:22px;padding:0 3px;height:22px;line-height:22px;font-size:11px">${m.b.tier}${m.b.is_new ? '*' : ''}</span> <b>${escHtml(m.b.name)}</b> ${escHtml(m.to)} → ${escHtml(m.from)}</td></tr>`).join('')}</table>
+        <table class="sp-t" style="margin-top:10px"><tr><th>Outlet</th><th>Need</th><th>Now</th><th>After</th><th>Seniors now → after</th></tr>
+        ${b.outlets.map(o => `<tr><td><b>${escHtml(o.outlet)}</b></td><td>${o.need}</td>
+          <td style="color:${o.before >= o.need ? 'var(--green)' : 'var(--red)'}">${o.before}</td>
+          <td style="color:${o.after >= o.need ? 'var(--green)' : 'var(--red)'}"><b>${o.after}</b></td>
+          <td>${o.sen_before} → ${o.sen_after}</td></tr>`).join('')}</table>
+        <div class="sp-note" style="margin-top:6px">Suggestion only — update the roster by hand if you agree.</div></div>`;
+  }
+  return `<div class="sp-card" style="margin-bottom:10px">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="tm-btn" onclick="spBalance()">⚖️ Balance staff</button>
+      <span class="sp-note">Suggests swaps between outlets so each has a balanced team</span></div>
+    <div class="sp-note" style="margin-top:8px"><b>Rules</b><ol style="margin:4px 0 0 18px;padding:0">${spBalanceRules(cfg).map(r => `<li>${escHtml(r)}</li>`).join('')}</ol></div>
+    ${res}</div>`;
+}
+function spBalance() {
+  const d = _sp.data, cfg = d.config, st = cfg.staffing || {};
+  const senTiers = new Set(st.senior_tiers || ['A', 'B']), wantSen = st.seniors || 2;
+  const need = Object.fromEntries((d.outlets || []).map(o => [o.outlet, o.need]));
+  const where = {};   // employee_id → outlet (working copy)
+  d.rows.forEach(r => { if (r.outlet in need) where[r.employee_id] = r.outlet; });
+  const ppl = d.rows.filter(r => r.employee_id in where);
+  const isSen = r => !r.is_new && senTiers.has(r.tier);
+  const stats = () => {
+    const s = {};
+    Object.keys(need).forEach(o => s[o] = { str: 0, sen: 0, vet: 0, n: 0 });
+    ppl.forEach(r => { const x = s[where[r.employee_id]]; x.str += r.points; x.n++; if (isSen(r)) x.sen++; if (!r.is_new) x.vet++; });
+    return s;
+  };
+  const cost = s => {   // lower is better: shortfall first, then seniors, then trainee-only, then evenness
+    let c = 0;
+    Object.entries(s).forEach(([o, x]) => {
+      c += 100 * Math.max(0, need[o] - x.str);
+      c += 60 * Math.max(0, Math.min(wantSen, x.n) - x.sen);
+      if (x.n && !x.vet) c += 200;
+      c += 0.5 * Math.pow(x.str - need[o], 2);
+    });
+    return c;
+  };
+  const before = stats(), moves = [];
+  let cur = cost(before);
+  for (let it = 0; it < 40; it++) {
+    let best = null;
+    for (let i = 0; i < ppl.length; i++) for (let j = i + 1; j < ppl.length; j++) {
+      const a = ppl[i], b = ppl[j], oa = where[a.employee_id], ob = where[b.employee_id];
+      if (oa === ob || a.points === b.points && isSen(a) === isSen(b) && a.is_new === b.is_new) continue;
+      where[a.employee_id] = ob; where[b.employee_id] = oa;
+      const c = cost(stats());
+      where[a.employee_id] = oa; where[b.employee_id] = ob;
+      if (c < cur - 0.01 && (!best || c < best.c)) best = { c, a, b, oa, ob };
+    }
+    if (!best) break;
+    where[best.a.employee_id] = best.ob; where[best.b.employee_id] = best.oa; cur = best.c;
+    moves.push({ a: best.a, b: best.b, from: best.oa, to: best.ob });
+  }
+  const after = stats();
+  _sp.bal = { seg: _sp.seg, moves, outlets: Object.keys(need).sort().map(o => ({ outlet: o, need: need[o],
+    before: +before[o].str.toFixed(1), after: +after[o].str.toFixed(1), sen_before: before[o].sen, sen_after: after[o].sen })) };
+  spDraw(document.getElementById('pageBody'));
+}
 // Dine-in only: teams on the floor together (roster times), last 30 days
 function spTeamsHtml(ot) {
   if (!ot.teams || !ot.teams.length) return '';
