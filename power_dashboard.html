@@ -16386,10 +16386,11 @@ function spScoresHtml() {
   const fmtD = s => new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
   const full = d.rows.filter(r => !r.is_new), fresh = d.rows.filter(r => r.is_new);
   const cnt = t => full.filter(r => r.tier === t).length;
-  const head = `<tr><th>Staff</th><th>Outlet</th><th>Days</th>${SP_ORDER.map(k => `<th title="${escHtml(spCutText(M[k]))}">${escHtml(M[k].label)}<br><span class="sp-note">wt ${M[k].weight}</span></th>`).join('')}<th>Score</th><th>Tier</th></tr>`;
+  const head = `<tr><th>Staff</th><th>Outlet</th><th>Days</th><th title="Orders on their shifts in the window, info only — not scored">Orders<br><span class="sp-note">info only</span></th>${SP_ORDER.map(k => `<th title="${escHtml(spCutText(M[k]))}">${escHtml(M[k].label)}<br><span class="sp-note">wt ${M[k].weight}</span></th>`).join('')}<th>Score</th><th>Tier</th></tr>`;
   const row = r => `<tr>
     <td><b>${escHtml(r.name)}</b> <span class="sp-note">${escHtml(r.employee_id)}</span></td>
     <td>${escHtml(r.outlet)}</td><td>${r.days}</td>
+    <td title="Solo = only person on the shift">${(r.orders || 0).toLocaleString('en-IN')}<div class="sp-note">${(r.solo_orders || 0).toLocaleString('en-IN')} solo</div></td>
     ${SP_ORDER.map(k => { const m = r.metrics[k]; const tip = spTip(k, r);
       return `<td title="${escHtml(tip)}">${m.score == null ? '<span class="sp-note">no data</span>' : `<span class="sp-s" style="background:${SP_SC_BG[m.score]}">${spFmt(k, m.value)} <small>→ ${m.score}</small></span>`}</td>`; }).join('')}
     <td><b>${r.score.toFixed(1)}</b></td>
