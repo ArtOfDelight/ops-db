@@ -8373,7 +8373,9 @@ function renderBriefResult(data) {
     { id: 'avl', icon: '📶', title: `Availability below ${th}%`, n: outlets.size + (avErr ? 1 : 0), cards: [
       card('📶', `Availability below ${th}% <span style="display:inline-block;margin-left:8px;padding:3px 10px;border-radius:12px;background:var(--blue);color:#fff;font-size:13px;font-weight:700;vertical-align:middle">📅 ${availLbl}</span>`, 'Swiggy & Zomato online % · checked against power-off reports and the Rista log', outlets.size + (avErr ? 1 : 0), avBody, true)] },
     { id: 'shr', icon: '🗑️', title: 'Shrinkage', n: null, cards: [
-      `<div class="db2-card good wide" id="db2Shrink"><div class="db2-card-h"><span class="db2-ic">🗑️</span><div><div class="db2-card-t">Shrinkage (not jars)</div><div class="db2-sub">${fmtDay(m.date_to)}</div></div></div><div class="db2-loading">Loading…</div></div>`] },
+      `<div class="db2-card good wide" id="db2Shrink"><div class="db2-card-h"><span class="db2-ic">🗑️</span><div><div class="db2-card-t">Shrinkage (not jars)</div><div class="db2-sub">${fmtDay(m.date_to)}</div></div></div><div class="db2-loading">Loading…</div></div>`,
+      `<div class="db2-card good wide" id="db2ShrinkJars"><div class="db2-card-h"><span class="db2-ic">🫙</span><div><div class="db2-card-t">Shrinkage: jars</div><div class="db2-sub">${fmtDay(m.date_to)}</div></div></div><div class="db2-loading">Loading…</div></div>`,
+      `<div class="db2-card good wide" id="db2ShrinkApp"><div class="db2-card-h"><span class="db2-ic">📷</span><div><div class="db2-card-t">Shrinkage log from the app (with photos)</div><div class="db2-sub">${fmtDay(m.date_to)}</div></div></div><div class="db2-loading">Loading…</div></div>`] },
   ];
   const chip = g => `<a href="#" onclick="event.preventDefault();document.getElementById('db2sec-${g.id}').scrollIntoView({behavior:'smooth',block:'start'})" class="db2-chip ${g.n ? 'bad' : g.n === 0 ? 'good' : ''}" ${g.id === 'shr' ? 'id="db2ShrinkChip"' : ''}>${g.icon} ${g.title}<b>${g.n == null ? '…' : g.n ? g.n : '✓'}</b></a>`;
   body.innerHTML = `
@@ -8382,6 +8384,76 @@ function renderBriefResult(data) {
       ${g.cards.length > 1 ? `<div class="db2-sec-h">${g.icon} ${g.title}</div>` : ''}
       <div class="db2-grid2">${g.cards.join('')}</div></section>`).join('')}`;
   briefLoadShrinkage(m.date_to);
+  briefLoadShrinkageApp(m.date_to);
+}
+
+// Rista shrinkage entries -> one fold per outlet (total, item count); tap to see its items.
+function _shrOutletFolds(entries) {
+  const byOutlet = {};  // an outlet can have more than one store (RR) -> one row each outlet
+  entries.forEach(x => { (byOutlet[x.outlet] = byOutlet[x.outlet] || { outlet: x.outlet, items: [] }).items.push(...x.items); });
+  const per = Object.values(byOutlet).map(e => ({ e, amt: e.items.reduce((s, i) => s + (i.amount || 0), 0) })).sort((a, b) => b.amt - a.amt);
+  return `<div class="db2-list">${per.map(({ e, amt }) => `<details class="db2-fold"><summary class="db2-row"><span class="db2-dot red"></span><b>${escHtml(e.outlet)}</b><span class="db2-sub">${e.items.length} item${e.items.length === 1 ? '' : 's'} · tap to see</span><span class="sp"></span><span class="db2-tag">₹${Math.round(amt).toLocaleString('en-IN')}</span></summary>
+    ${e.items.map(i => `<div class="db2-row db2-subrow"><span class="db2-sub">${escHtml(i.name)} · ${i.qty} ${escHtml(i.unit || '')}${i.reason ? ' · ' + escHtml(i.reason) : ''}</span><span class="sp"></span><span class="db2-tag">₹${Math.round(i.amount)}</span></div>`).join('')}</details>`).join('')}</div>`;
+}
+
+const _SHR_REASON = { damaged: 'Crushed / broken / spoiled', crushed: 'Crushed', spilled_leaked: 'Spilled / leaked', mould_spoiled: 'Spoiled',
+  melted: 'Melted', expired: 'Expired', packaging_torn: 'Packaging torn', other: 'Other' };
+const _SHR_FLAG = { over_stock: 'More than Rista stock', repeat_item: 'Same item 3+ times this week', photo_reused: 'Photo used before',
+  high_value: 'High value', expiry_late: 'Jar logged late', expiry_too_late: 'Jar logged too late', not_expired: 'Jar not expired yet',
+  expiry_unreadable: 'Lid number unreadable' };
+const _SHR_AI = { ok: ['✅', 'Photo looks right', 'green'], check: ['⚠️', 'Check photo', 'amber'], mismatch: ['❌', "Photo doesn't match", 'red'],
+  unavailable: ['➖', 'AI check unavailable', 'amber'], pending: ['⏳', 'AI checking', 'amber'] };
+
+// AODAPP shrinkage entries (staff-logged with photos, jars included) for one day, by outlet.
+async function briefLoadShrinkageApp(day) {
+  let d;
+  try {
+    d = await fetch(`${API}/api/admin/shrinkage/log?date=${day}`, { headers: { Authorization: `Bearer ${_lsToken}` } }).then(r => r.ok ? r.json() : null);
+  } catch { d = null; }
+  const box = document.getElementById('db2ShrinkApp');
+  if (!box) return;
+  const rows = (d && d.entries) || [];
+  const total = rows.reduce((s, e) => s + (e.value || 0), 0);
+  const flagged = rows.filter(e => e.is_flagged).length;
+  const dayLbl = new Date(day + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  const head = `<div class="db2-card-h"><span class="db2-ic">📷</span><div><div class="db2-card-t">Shrinkage log from the app (with photos)</div><div class="db2-sub">${dayLbl}${total ? ' · ₹' + Math.round(total).toLocaleString('en-IN') : ''}${flagged ? ' · ' + flagged + ' flagged' : ''}</div></div>
+    <span class="sp"></span><span class="db2-count ${flagged ? 'bad' : 'good'}">${rows.length || '✓'}</span></div>`;
+  let inner;
+  if (!d) inner = '<div class="db2-err">Couldn\'t load the app\'s shrinkage log</div>';
+  else if (!rows.length) inner = '<div class="db2-ok">✓ No shrinkage logged in the app</div>';
+  else {
+    const byOutlet = {};
+    rows.forEach(e => (byOutlet[e.outlet_code || '?'] = byOutlet[e.outlet_code || '?'] || []).push(e));
+    const per = Object.entries(byOutlet).map(([o, es]) => ({ o, es, amt: es.reduce((s, e) => s + (e.value || 0), 0), fl: es.filter(e => e.is_flagged).length }))
+      .sort((a, b) => b.amt - a.amt);
+    const thumb = p => { const m = String(p.url || p.file_id || '').match(/[?&]id=([\w-]+)/); const id = p.file_id || (m && m[1]);
+      return id ? `<a href="https://drive.google.com/file/d/${id}/view" target="_blank" rel="noopener"><img src="https://drive.google.com/thumbnail?id=${id}&sz=w300" loading="lazy" alt="photo" style="width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--border)"></a>` : ''; };
+    const entryHtml = e => {
+      const t = String(e.created_at || '').slice(11, 16);
+      const rista = e.status === 'posted' ? `<span class="db2-tag">Rista #${escHtml(e.rista_number || '')}</span>`
+        : e.status === 'post_failed' ? `<span class="db2-tag" style="color:var(--red)" title="${escHtml(e.post_error || '')}">Not in Rista: failed</span>`
+        : `<span class="db2-tag">${escHtml(e.status || '')}</span>`;
+      const lines = (e.lines || []).map(l => {
+        const ai = l.ai || {}; const [ic, lbl, col] = _SHR_AI[ai.verdict] || _SHR_AI.pending;
+        const flags = (l.flags || []).map(f => `<span class="db2-tag" style="color:var(--red)">${escHtml(_SHR_FLAG[f] || f)}</span>`).join(' ');
+        const exp = ai.expiry && ai.expiry.expiry_date ? ` · lid ${ai.lid_number} (expired ${escHtml(ai.expiry.expiry_date)})` : '';
+        return `<div class="db2-row db2-subrow" style="align-items:flex-start;gap:12px">
+          <div style="display:flex;gap:6px;flex:none">${(l.photos || []).map(thumb).join('')}</div>
+          <div style="flex:1;min-width:0">
+            <div><b>${escHtml(l.name)}</b> · ${l.qty} ${escHtml(l.unit || '')} · ${escHtml(_SHR_REASON[l.reason] || l.reason || '')}
+              <span class="db2-sub">(stock then ${l.stock_at_submit ?? '–'})</span></div>
+            <div class="db2-sub" style="margin-top:3px"><span class="db2-dot ${col}" style="display:inline-block"></span> ${ic} ${lbl}${ai.summary ? ': ' + escHtml(ai.summary) : ''}${ai.count_note ? ' · ' + escHtml(ai.count_note) : ''}${exp}</div>
+            ${flags ? `<div style="margin-top:4px">${flags}</div>` : ''}
+          </div>
+          <span class="db2-tag">₹${Math.round((l.qty || 0) * (l.unit_cost || 0)).toLocaleString('en-IN')}</span></div>`;
+      }).join('');
+      return `<div class="db2-row db2-subrow"><span class="db2-sub"><b>${t}</b> · ${escHtml(e.employee_name || e.employee_id || '')} · entry ${escHtml(e.id || '')}${e.note ? ' · “' + escHtml(e.note) + '”' : ''}</span><span class="sp"></span>${rista}</div>${lines}`;
+    };
+    inner = `<div class="db2-list">${per.map(({ o, es, amt, fl }) => `<details class="db2-fold"><summary class="db2-row"><span class="db2-dot ${fl ? 'red' : 'green'}"></span><b>${escHtml(o)}</b><span class="db2-sub">${es.length} entr${es.length === 1 ? 'y' : 'ies'} · ${es.reduce((n, e) => n + (e.lines || []).length, 0)} items${fl ? ' · ' + fl + ' flagged' : ''} · tap to see</span><span class="sp"></span><span class="db2-tag">₹${Math.round(amt).toLocaleString('en-IN')}</span></summary>
+      ${es.map(entryHtml).join('')}</details>`).join('')}</div>`;
+  }
+  box.className = `db2-card wide ${flagged ? 'bad' : 'good'}`;
+  box.innerHTML = head + inner;
 }
 
 async function briefLoadShrinkage(day) {
@@ -8398,13 +8470,17 @@ async function briefLoadShrinkage(day) {
   let inner;
   if (!d || !d.entries) inner = '<div class="db2-err">Couldn\'t load shrinkage</div>';
   else if (!d.entries.length) inner = '<div class="db2-ok">✓ No shrinkage other than jars</div>';
-  else {
-    // One row per outlet (total, item count); tap to see its items.
-    const byOutlet = {};  // an outlet can have more than one store (RR) -> one row each outlet
-    d.entries.forEach(x => { (byOutlet[x.outlet] = byOutlet[x.outlet] || { outlet: x.outlet, items: [] }).items.push(...x.items); });
-    const per = Object.values(byOutlet).map(e => ({ e, amt: e.items.reduce((s, i) => s + (i.amount || 0), 0) })).sort((a, b) => b.amt - a.amt);
-    inner = `<div class="db2-list">${per.map(({ e, amt }) => `<details class="db2-fold"><summary class="db2-row"><span class="db2-dot red"></span><b>${escHtml(e.outlet)}</b><span class="db2-sub">${e.items.length} item${e.items.length === 1 ? '' : 's'} · tap to see</span><span class="sp"></span><span class="db2-tag">₹${Math.round(amt).toLocaleString('en-IN')}</span></summary>
-      ${e.items.map(i => `<div class="db2-row db2-subrow"><span class="db2-sub">${escHtml(i.name)} · ${i.qty} ${escHtml(i.unit || '')}${i.reason ? ' · ' + escHtml(i.reason) : ''}</span><span class="sp"></span><span class="db2-tag">₹${Math.round(i.amount)}</span></div>`).join('')}</details>`).join('')}</div>`;
+  else inner = _shrOutletFolds(d.entries);
+  // Jars card (same Rista data, jar items only).
+  const jbox = document.getElementById('db2ShrinkJars');
+  if (jbox) {
+    const je = d && d.jar_entries, jn = je ? je.reduce((n, e) => n + e.items.length, 0) : 0;
+    const jhead = `<div class="db2-card-h"><span class="db2-ic">🫙</span><div><div class="db2-card-t">Shrinkage: jars</div><div class="db2-sub">${new Date(day + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}${d && d.jar_total ? ' · ₹' + Math.round(d.jar_total).toLocaleString('en-IN') : ''}</div></div>
+      <span class="sp"></span><span class="db2-count ${jn ? 'bad' : 'good'}">${jn || '✓'}</span></div>`;
+    const jinner = !je ? (d && d.entries ? '<div class="db2-err">Jars not available yet (backend update pending)</div>' : '<div class="db2-err">Couldn\'t load jars</div>')
+      : !je.length ? '<div class="db2-ok">✓ No jar shrinkage</div>' : _shrOutletFolds(je);
+    jbox.className = `db2-card wide ${jn ? 'bad' : 'good'}`;
+    jbox.innerHTML = jhead + jinner;
   }
   if (d && d.failed && d.failed.length) inner += `<div class="db2-sub">Couldn't read: ${d.failed.join(', ')}</div>`;
   box.className = `db2-card wide ${d && d.entries && d.entries.length ? 'bad' : 'good'}`;
