@@ -16418,7 +16418,8 @@ function spScoresHtml() {
       <div style="height:6px;background:var(--navy-3);border-radius:3px;margin:4px 0 2px"><div style="height:6px;width:${pct}%;background:${col};border-radius:3px"></div></div>
       ${msgs}
       <div style="margin-top:8px">${rs.map(r => `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--navy-3)">
-        <span class="sp-tier sp-t${r.scored_tier}" style="width:auto;min-width:24px;padding:0 4px;height:24px;line-height:24px;font-size:12px">${tierOf(r)}</span>
+        <span class="sp-tier sp-t${r.scored_tier}" title="Last month's performance" style="width:auto;min-width:30px;padding:0 4px;height:30px;line-height:30px;font-size:17px">${tierOf(r)}</span>
+        <span class="sp-tier sp-t${r.tier}" title="Climbing tier (held): ${r.tier}" style="width:auto;min-width:16px;padding:0 2px;height:16px;line-height:16px;font-size:10px;opacity:.8;margin-left:-6px;align-self:flex-end">${r.tier}</span>
         <span>${escHtml(r.name)}</span>
         <span class="sp-note" style="margin-left:auto">${r.is_new ? 'trainee · ' + r.days + 'd' : spPct(r.error_pct)}</span>
         <b style="min-width:26px;text-align:right">+${r.points}</b></div>`).join('')}</div>
