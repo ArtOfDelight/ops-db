@@ -16304,9 +16304,9 @@ function lsDraw(body) {
   </div>`;
 }
 
-// ── 🏅 Staff Performance: 0–4 per metric × weight → /100 → A/B/C/D ──────────
+// ── 🏅 Staff Performance: error-rate tier − late/strike penalties → A/B/C/D ──
 // Backend: /api/admin/staff-performance(+/config)?segment=cloud|dinein. Dine-in (RR/KOR)
-// uses the same metrics as cloud; its cards also list the teams on the floor + orders handled.
+// uses pooled error %; its cards also list the teams on the floor + orders handled.
 const _sp = { seg: 'cloud', view: 'scores', data: null, cfg: null, bal: null };
 const SP_CSS = `<style>
   .sp-wrap{display:flex;flex-direction:column;gap:14px}
@@ -16333,26 +16333,15 @@ const SP_CSS = `<style>
   .sp-cfg input{width:64px;padding:5px 6px;border-radius:6px;border:1px solid var(--border);background:var(--navy-3);color:var(--ink);text-align:center;font-size:13px}
   .sp-note{font-size:12px;color:var(--ink-3)}
 </style>`;
-const SP_ORDER = ['high', 'low', 'late', 'stock', 'maint'];
-const SP_SC_BG = ['rgba(208,69,69,.22)', 'rgba(230,130,40,.22)', 'rgba(217,154,30,.22)', 'rgba(47,127,216,.22)', 'rgba(30,158,90,.24)'];
-function spFmt(k, v) {
-  if (v == null) return '—';
-  if (k === 'late') return String(Math.round(v));
-  if (k === 'maint') return v.toFixed(1) + '%';
-  if (k === 'stock') return v.toFixed(1);
-  return v.toFixed(2) + '%';
-}
-function spCutText(m) {
-  const op = m.dir === 'high' ? '≥' : '≤';
-  return m.cuts.map((c, i) => `${4 - i}: ${op}${c}`).join(' · ') + ' · else 0';
-}
+const spPct = v => v == null ? '–' : v.toFixed(2) + '%';
+const spPenText = p => p.map((x, i) => `${x[0]}${p[i + 1] ? '–' + (p[i + 1][0] - 1) : '+'} → −${x[1]}`).join(' · ');
 async function spRender(body) {
   if (!_lsToken) { renderSigninLogin(body); return; }
-  body.innerHTML = `${SP_CSS}<div class="sp-wrap">${spTabsHtml()}<div class="tm-empty">Calculating last 3 months… (first load can take ~30s)</div></div>`;
+  body.innerHTML = `${SP_CSS}<div class="sp-wrap">${spTabsHtml()}<div class="tm-empty">Calculating each person's last 30 working days… (first load can take ~1 min)</div></div>`;
   try {
     const [d, c] = await Promise.all([
       sfFetch(`/api/admin/staff-performance?segment=${_sp.seg}`),
-      sfFetch(`/api/admin/staff-performance/config?segment=${_sp.seg}`),
+      sfFetch(`/api/admin/staff-performance/config?segment=${_sp.seg === 'all' ? 'cloud' : _sp.seg}`),
     ]);
     _sp.data = d; _sp.cfg = c;
   } catch (e) {
@@ -16365,15 +16354,17 @@ function spTabsHtml() {
   return `<div class="sp-tabs">
     <button class="sp-tab ${_sp.seg === 'cloud' ? 'on' : ''}" onclick="spSeg('cloud')">☁️ Cloud</button>
     <button class="sp-tab ${_sp.seg === 'dinein' ? 'on' : ''}" onclick="spSeg('dinein')">🍽️ Dine-in</button>
+    <button class="sp-tab ${_sp.seg === 'all' ? 'on' : ''}" onclick="spSeg('all')">👥 Combined</button>
     <span style="flex:1"></span>
     <button class="sp-tab ${_sp.view === 'scores' ? 'on' : ''}" onclick="_sp.view='scores';spDraw(document.getElementById('pageBody'))">Scores</button>
-    <button class="sp-tab ${_sp.view === 'cfg' ? 'on' : ''}" onclick="_sp.view='cfg';spDraw(document.getElementById('pageBody'))">⚙️ Thresholds</button>
+    <button class="sp-tab ${_sp.view === 'cfg' ? 'on' : ''}" ${_sp.seg === 'all' ? 'disabled title="Edit on the Cloud or Dine-in tab"' : ''} onclick="_sp.view='cfg';spDraw(document.getElementById('pageBody'))">⚙️ Thresholds</button>
     <button class="sp-tab ${_sp.view === 'skills' ? 'on' : ''}" onclick="_sp.view='skills';spDraw(document.getElementById('pageBody'))">🧩 Skills</button>
   </div>`;
 }
 function spSeg(seg) {
   if (_sp.seg === seg) return;
   _sp.seg = seg; _sp.data = null; _sp.cfg = null;
+  if (seg === 'all' && _sp.view === 'cfg') _sp.view = 'scores';
   spRender(document.getElementById('pageBody'));
 }
 function spDraw(body) {
@@ -16382,25 +16373,27 @@ function spDraw(body) {
   body.innerHTML = `${SP_CSS}<div class="sp-wrap">${spTabsHtml()}${_sp.view === 'cfg' ? spCfgHtml() : spScoresHtml()}</div>`;
 }
 function spScoresHtml() {
-  const d = _sp.data, cfg = d.config, M = cfg.metrics;
+  const d = _sp.data, cfg = d.config, C = cfg.cuts;
   const fmtD = s => new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
   const full = d.rows.filter(r => !r.is_new), fresh = d.rows.filter(r => r.is_new);
   const cnt = t => full.filter(r => r.tier === t).length;
-  const head = `<tr><th>Staff</th><th>Outlet</th><th>Days</th><th title="Orders on their shifts in the window, info only — not scored">Orders<br><span class="sp-note">info only</span></th>${SP_ORDER.map(k => `<th title="${escHtml(spCutText(M[k]))}">${escHtml(M[k].label)}<br><span class="sp-note">wt ${M[k].weight}</span></th>`).join('')}<th>Score</th><th>Tier</th></tr>`;
+  const head = `<tr><th>Staff</th><th>Outlet</th><th>Window</th><th>Orders</th><th title="Solo orders = only person on the shift">Solo %<br><span class="sp-note">errors / solo orders</span></th><th>Team %</th><th title="Cloud: average of solo % and team % · dine-in or no solo orders: pooled">Error %</th><th>Base</th><th title="Late sign-ins after the weekly ${cfg.late_allow_min}-min allowance">Late</th><th title="Compliance deductions">Strikes</th><th>Tier</th></tr>`;
   const row = r => `<tr>
     <td><b>${escHtml(r.name)}</b> <span class="sp-note">${escHtml(r.employee_id)}</span></td>
-    <td>${escHtml(r.outlet)}</td><td>${r.days}</td>
-    <td title="Solo = only person on the shift">${(r.orders || 0).toLocaleString('en-IN')}<div class="sp-note">${(r.solo_orders || 0).toLocaleString('en-IN')} solo</div></td>
-    ${SP_ORDER.map(k => { const m = r.metrics[k]; const tip = spTip(k, r);
-      return `<td title="${escHtml(tip)}">${m.score == null ? '<span class="sp-note">no data</span>' : `<span class="sp-s" style="background:${SP_SC_BG[m.score]}">${spFmt(k, m.value)} <small>→ ${m.score}</small></span>`}</td>`; }).join('')}
-    <td><b>${r.score.toFixed(1)}</b></td>
+    <td>${escHtml(r.outlet)}</td><td>${fmtD(r.start)}–${fmtD(r.end)}<div class="sp-note">${r.days} days</div></td>
+    <td>${(r.orders || 0).toLocaleString('en-IN')}<div class="sp-note">${(r.solo_orders || 0).toLocaleString('en-IN')} solo</div></td>
+    <td title="${r.solo_errors} errors">${spPct(r.solo_pct)}</td>
+    <td title="${r.errors - r.solo_errors} errors">${spPct(r.team_pct)}</td>
+    <td title="${r.low} low rated + ${r.igcc} IGCC"><b>${spPct(r.error_pct)}</b>${r.method === 'pooled' ? '<div class="sp-note">pooled</div>' : ''}</td>
+    <td><span class="sp-tier sp-t${r.base_tier}" style="width:22px;height:22px;line-height:22px;font-size:12px">${r.base_tier}</span></td>
+    <td>${r.late}</td><td>${r.strikes}</td>
     <td><span class="sp-tier sp-t${r.tier}" style="width:auto;min-width:26px;padding:0 4px">${r.tier}${r.is_new ? '*' : ''}</span></td></tr>`;
   const tierSec = (t, label) => {
     const rs = full.filter(r => r.tier === t);
     return `<div class="sp-sec"><div class="sp-h"><span class="sp-tier sp-t${t}">${t}</span> ${label} <span class="sp-note">${rs.length} staff</span></div>
       ${rs.length ? `<table class="sp-t">${head}${rs.map(row).join('')}</table>` : '<div class="sp-note">Nobody in this tier.</div>'}</div>`;
   };
-  const T = cfg.tiers;
+
   // Outlet cards: who is rostered where this week, outlet strength (sum of
   // tier points) vs what its orders/day need, and trainee-alone shifts.
   const tierOf = r => r.is_new ? r.tier + '*' : r.tier;
@@ -16408,7 +16401,7 @@ function spScoresHtml() {
   let shortTotal = 0, aloneTotal = 0, shortOutlets = 0;
   const mix = (d.outlets || []).map(ot => {
     const o = ot.outlet;
-    const rs = d.rows.filter(r => r.outlet === o).sort((x, y) => y.points - x.points || y.score - x.score);
+    const rs = d.rows.filter(r => r.outlet === o).sort((x, y) => y.points - x.points || x.error_pct - y.error_pct);
     shortTotal += ot.short; aloneTotal += ot.trainee_alone.length; if (ot.short) shortOutlets++;
     const pct = Math.min(100, ot.need ? ot.strength * 100 / ot.need : 100);
     const ok = ot.strength >= ot.need;
@@ -16426,18 +16419,19 @@ function spScoresHtml() {
       <div style="margin-top:8px">${rs.map(r => `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--navy-3)">
         <span class="sp-tier sp-t${r.tier}" style="width:auto;min-width:24px;padding:0 4px;height:24px;line-height:24px;font-size:12px">${tierOf(r)}</span>
         <span>${escHtml(r.name)}</span>
-        <span class="sp-note" style="margin-left:auto">${r.is_new ? 'trainee · ' + r.days + 'd' : r.score.toFixed(0) + ' pts'}</span>
+        <span class="sp-note" style="margin-left:auto">${r.is_new ? 'trainee · ' + r.days + 'd' : spPct(r.error_pct)}</span>
         <b style="min-width:26px;text-align:right">+${r.points}</b></div>`).join('')}</div>
       ${spTeamsHtml(ot)}
     </div>`; }).join('');
   return `
-    <div class="sp-sub"><span>Last 3 months · <b>${fmtD(d.start)} – ${fmtD(d.end)}</b></span>
-      <span>Each metric scored 0–4 → points = score ÷ 4 × weight → total /100</span>
-      <span>A ≥${T.A} · B ${T.B}–${T.A - 0.1} · C ${T.C}–${T.B - 0.1} · D &lt;${T.C}</span>
+    <div class="sp-sub"><span>Each person's last <b>${cfg.work_days} working days</b> to <b>${fmtD(d.end)}</b></span>
+      <span>Error % = (low rated + IGCC) ÷ orders${_sp.seg === 'dinein' ? ', pooled' : _sp.seg === 'all' ? ' · cloud: average of solo % and team % · dine-in (RR/KOR): pooled' : ', average of solo % and team %'}</span>
+      <span>Base: A &lt;${C[0]}% · B &lt;${C[1]}% · C &lt;${C[2]}% · D above</span>
+      <span>Late / strikes each: ${spPenText(cfg.penalty)} tier</span>
       <button class="tm-btn ghost" style="margin-left:auto" onclick="spRender(document.getElementById('pageBody'))">↻ Refresh</button></div>
     <div class="sp-sum">
       ${['A', 'B', 'C', 'D'].map(t => `<div class="sp-card"><div class="l"><span class="sp-tier sp-t${t}" style="width:20px;height:20px;line-height:20px;font-size:12px">${t}</span> Tier ${t}</div><div class="n">${cnt(t)}</div></div>`).join('')}
-      <div class="sp-card"><div class="l"><span class="sp-tier sp-tN" style="width:20px;height:20px;line-height:20px;font-size:12px">N</span> New (joined &lt;3 months)</div><div class="n">${fresh.length}</div></div>
+      <div class="sp-card"><div class="l"><span class="sp-tier sp-tN" style="width:20px;height:20px;line-height:20px;font-size:12px">N</span> New (&lt;${cfg.work_days} working days)</div><div class="n">${fresh.length}</div></div>
     </div>
     <div class="sp-sec"><div class="sp-h">🏬 Outlets <span class="sp-note">from this week's roster · strength = sum of tier points vs what the outlet's orders/day need</span></div>
       <div class="sp-sum" style="margin-bottom:10px">
@@ -16445,16 +16439,16 @@ function spScoresHtml() {
         <div class="sp-card"><div class="l">Points missing in total</div><div class="n" style="color:${shortTotal ? 'var(--red)' : 'var(--green)'}">${shortTotal}</div></div>
         <div class="sp-card"><div class="l">Trainee-alone shifts</div><div class="n" style="color:${aloneTotal ? 'var(--amber)' : 'var(--green)'}">${aloneTotal}</div></div>
       </div>
-      <div class="sp-note" style="margin-bottom:8px">Points: A ${cfg.strength.points.A} · B ${cfg.strength.points.B} · C ${cfg.strength.points.C} · D ${cfg.strength.points.D} — trainees (*, joined in the last ${cfg.window_days} days, graded on data so far) A* ${cfg.strength.trainee_points.A} · B* ${cfg.strength.trainee_points.B} · C* ${cfg.strength.trainee_points.C} · D* ${cfg.strength.trainee_points.D}. Needed: ${cfg.strength.bands.map((b, i, arr) => `${b[0]}${arr[i + 1] ? '–' + arr[i + 1][0] : '+'} orders/day → ${b[1]}`).join(' · ')}</div>
+      <div class="sp-note" style="margin-bottom:8px">Points: A ${cfg.strength.points.A} · B ${cfg.strength.points.B} · C ${cfg.strength.points.C} · D ${cfg.strength.points.D} — trainees (*, under ${cfg.work_days} working days, graded on data so far) A* ${cfg.strength.trainee_points.A} · B* ${cfg.strength.trainee_points.B} · C* ${cfg.strength.trainee_points.C} · D* ${cfg.strength.trainee_points.D}. Needed: ${cfg.strength.bands.map((b, i, arr) => `${b[0]}${arr[i + 1] ? '–' + arr[i + 1][0] : '+'} orders/day → ${b[1]}`).join(' · ')}</div>
       ${spBalanceHtml(cfg)}
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px">${mix}</div></div>
-    ${tierSec('A', `Score ${T.A}+`)}
-    ${tierSec('B', `Score ${T.B}–${T.A - 0.1}`)}
-    ${tierSec('C', `Score ${T.C}–${T.B - 0.1}`)}
-    ${tierSec('D', `Score below ${T.C}`)}
-    <div class="sp-sec"><div class="sp-h"><span class="sp-tier sp-tN">N</span> New staff <span class="sp-note">joined in the last ${cfg.window_days} days · tier on data so far, marked *</span></div>
+    ${tierSec('A', 'Trainer level')}
+    ${tierSec('B', '')}
+    ${tierSec('C', '')}
+    ${tierSec('D', '')}
+    <div class="sp-sec"><div class="sp-h"><span class="sp-tier sp-tN">N</span> New staff <span class="sp-note">fewer than ${cfg.work_days} working days · tier on data so far, marked *</span></div>
       ${fresh.length ? `<table class="sp-t">${head}${fresh.map(row).join('')}</table>` : '<div class="sp-note">No new staff.</div>'}</div>
-    <div class="sp-note">High / Low % = average of solo % and team %. Late = days late beyond the 15-min grace. Stock = recount mistakes on their shifts per 30 working days. Outlet maintenance = average outlet-visit checklist score on days they were rostered there. A metric with no data is left out and the rest are scaled to 100. Hover a cell for the breakdown.</div>`;
+    <div class="sp-note">Errors = low rated + IGCC on orders during their shifts. Solo = they were the only person on shift; team = everything else. Late = each late sign-in once the week's ${cfg.late_allow_min} minutes are used up (no daily grace). Strikes = compliance deductions (applied or pending). Tier never goes below D. Hover a cell for the breakdown.</div>`;
 }
 // ── 🧩 Skills: who can do what at an outlet (staff from its latest roster) ──
 const _sk = { outlet: 'RR', data: null, dirty: new Set() };
@@ -16520,7 +16514,7 @@ function spBalanceRules(cfg) {
     `No outlet is left with only trainees (*) — at least one non-trainee per outlet.`,
     `Moves are one-for-one swaps, so each outlet keeps the same number of staff as on this week's roster.`,
     `Fewest moves: a swap is only suggested if it makes things better; surplus strength is spread evenly after that.`,
-    `${_sp.seg === 'dinein' ? 'Dine-in staff only swap between RR and KOR.' : 'Cloud staff only swap between cloud outlets (RR/KOR stay as they are).'}`,
+    `${_sp.seg === 'dinein' ? 'Dine-in staff only swap between RR and KOR.' : _sp.seg === 'all' ? 'Cloud staff swap between cloud outlets, dine-in staff between RR and KOR — never across.' : 'Cloud staff only swap between cloud outlets (RR/KOR stay as they are).'}`,
   ];
 }
 function spBalanceHtml(cfg) {
@@ -16575,7 +16569,7 @@ function spBalance() {
     let best = null;
     for (let i = 0; i < ppl.length; i++) for (let j = i + 1; j < ppl.length; j++) {
       const a = ppl[i], b = ppl[j], oa = where[a.employee_id], ob = where[b.employee_id];
-      if (oa === ob || a.points === b.points && isSen(a) === isSen(b) && a.is_new === b.is_new) continue;
+      if (oa === ob || (a.segment || '') !== (b.segment || '') || a.points === b.points && isSen(a) === isSen(b) && a.is_new === b.is_new) continue;
       where[a.employee_id] = ob; where[b.employee_id] = oa;
       const c = cost(stats());
       where[a.employee_id] = oa; where[b.employee_id] = ob;
@@ -16599,41 +16593,25 @@ function spTeamsHtml(ot) {
       <span class="sp-note" title="${t.days} days · ${t.hours} h · ${t.orders} orders">${t.hours}h</span>
       <b title="orders per hour">${t.orders_per_hour}/h</b></div>`).join('')}</div>`;
 }
-function spTip(k, r) {
-  const x = r.detail, p = v => v == null ? '—' : v.toFixed(2) + '%';
-  if (k === 'high') return `Solo ${p(x.solo_high)} · Team ${p(x.team_high)} · ${r.solo_orders} solo / ${r.orders} orders`;
-  if (k === 'low') return `Solo ${p(x.solo_low)} · Team ${p(x.team_low)}`;
-  if (k === 'stock') return `${x.stock_count} recount mistakes in ${r.days} days`;
-  if (k === 'maint') return `${x.maint_visits} outlet visits on their days · ${x.maint_tags} checklist misses tagged to them`;
-  return `${r.metrics.late.value ?? 0} late days`;
-}
 function spCfgHtml() {
-  const c = _sp.cfg.config, M = c.metrics;
-  const total = SP_ORDER.reduce((s, k) => s + Number(M[k].weight), 0);
-  const rows = SP_ORDER.map(k => `<tr>
-    <td><b>${escHtml(M[k].label)}</b><div class="sp-note">${M[k].dir === 'high' ? 'higher is better (≥)' : 'lower is better (≤)'}</div></td>
-    ${[0, 1, 2, 3].map(i => `<td><input type="number" step="any" id="spc-${k}-${i}" value="${M[k].cuts[i]}"></td>`).join('')}
-    <td class="sp-note">else 0</td>
-    <td><input type="number" step="any" id="spw-${k}" value="${M[k].weight}" oninput="spWeightSum()"></td></tr>`).join('');
+  const c = _sp.cfg.config, P = c.penalty;
   return `<div class="sp-sec sp-cfg">
-      <div class="sp-h">Metric bands (score 4 → 1)</div>
-      <table class="sp-t"><tr><th>Metric</th><th>4 pts</th><th>3 pts</th><th>2 pts</th><th>1 pt</th><th>0 pts</th><th>Weight</th></tr>${rows}
-        <tr><td colspan="6" style="text-align:right"><b>Total weight</b></td><td><b id="spw-sum">${total}</b></td></tr></table>
-    </div>
-    <div class="sp-sec sp-cfg">
-      <div class="sp-h">Tier brackets (total score out of 100)</div>
+      <div class="sp-h">Base tier by error % (low rated + IGCC ÷ orders)</div>
       <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
-        ${['A', 'B', 'C'].map(t => `<label><span class="sp-tier sp-t${t}">${t}</span> from <input type="number" step="any" id="spt-${t}" value="${c.tiers[t]}"></label>`).join('')}
-        <label><span class="sp-tier sp-tD">D</span> below C</label>
+        ${['A', 'B', 'C'].map((t, i) => `<label><span class="sp-tier sp-t${t}">${t}</span> below <input type="number" step="any" id="spcut-${i}" value="${c.cuts[i]}"> %</label>`).join('')}
+        <label><span class="sp-tier sp-tD">D</span> above C</label>
       </div>
+      <div class="sp-h" style="margin-top:14px">Penalties (same for late sign-ins and strikes)</div>
+      <table class="sp-t" style="max-width:320px"><tr><th>From count</th><th>Tiers dropped</th></tr>
+        ${P.map((x, i) => `<tr><td><input type="number" id="spp-f-${i}" value="${x[0]}"></td><td><input type="number" id="spp-t-${i}" value="${x[1]}"></td></tr>`).join('')}</table>
       <div class="sp-h" style="margin-top:14px">Window</div>
       <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
-        <label>Look back <input type="number" id="sp-win" value="${c.window_days}"> days</label>
-        <label>If joining date is missing: new = fewer than <input type="number" id="sp-min" value="${c.min_days}"> working days</label>
+        <label>Last <input type="number" id="sp-wd" value="${c.work_days}"> working days per person</label>
+        <label>Late allowance <input type="number" id="sp-la" value="${c.late_allow_min}"> min per week</label>
       </div>
       <div class="sp-h" style="margin-top:14px">Outlet strength</div>
       <table class="sp-t" style="max-width:420px"><tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
-        <tr><td>Points (3+ months)</td>${'ABCD'.split('').map(t => `<td><input type="number" step="any" id="spp-${t}" value="${c.strength.points[t]}"></td>`).join('')}</tr>
+        <tr><td>Points</td>${'ABCD'.split('').map(t => `<td><input type="number" step="any" id="spp-${t}" value="${c.strength.points[t]}"></td>`).join('')}</tr>
         <tr><td>Trainee points (A* …)</td>${'ABCD'.split('').map(t => `<td><input type="number" step="any" id="sptp-${t}" value="${c.strength.trainee_points[t]}"></td>`).join('')}</tr></table>
       <div class="sp-note" style="margin:10px 0 4px">Strength needed by orders/day (last 30 days)</div>
       <table class="sp-t" style="max-width:320px"><tr><th>From orders/day</th><th>Needed</th></tr>
@@ -16645,28 +16623,21 @@ function spCfgHtml() {
       <span id="sp-msg" class="sp-note"></span>
     </div>`;
 }
-function spWeightSum() {
-  const s = SP_ORDER.reduce((a, k) => a + (parseFloat(document.getElementById('spw-' + k).value) || 0), 0);
-  const el = document.getElementById('spw-sum'); el.textContent = s; el.style.color = s === 100 ? '' : 'var(--red)';
-}
 function spResetCfg() {
   const D = _sp.cfg.defaults;
-  SP_ORDER.forEach(k => { D.metrics[k].cuts.forEach((v, i) => document.getElementById(`spc-${k}-${i}`).value = v); document.getElementById('spw-' + k).value = D.metrics[k].weight; });
-  ['A', 'B', 'C'].forEach(t => document.getElementById('spt-' + t).value = D.tiers[t]);
-  document.getElementById('sp-win').value = D.window_days; document.getElementById('sp-min').value = D.min_days;
+  D.cuts.forEach((v, i) => document.getElementById('spcut-' + i).value = v);
+  D.penalty.forEach((x, i) => { const f = document.getElementById('spp-f-' + i); if (f) { f.value = x[0]; document.getElementById('spp-t-' + i).value = x[1]; } });
+  document.getElementById('sp-wd').value = D.work_days; document.getElementById('sp-la').value = D.late_allow_min;
   'ABCD'.split('').forEach(t => { document.getElementById('spp-' + t).value = D.strength.points[t]; document.getElementById('sptp-' + t).value = D.strength.trainee_points[t]; });
   D.strength.bands.forEach((b, i) => { const o = document.getElementById('spb-o-' + i), n = document.getElementById('spb-n-' + i); if (o) { o.value = b[0]; n.value = b[1]; } });
-  spWeightSum(); document.getElementById('sp-msg').textContent = 'Defaults loaded — press Save to apply.';
+  document.getElementById('sp-msg').textContent = 'Defaults loaded — press Save to apply.';
 }
 async function spSaveCfg() {
   const num = id => parseFloat(document.getElementById(id).value);
-  const metrics = {};
-  for (const k of SP_ORDER) {
-    const cuts = [0, 1, 2, 3].map(i => num(`spc-${k}-${i}`));
-    if (cuts.some(isNaN)) { document.getElementById('sp-msg').textContent = 'Fill every cutoff.'; return; }
-    metrics[k] = { cuts, weight: num('spw-' + k) || 0 };
-  }
-  const body = { metrics, tiers: { A: num('spt-A'), B: num('spt-B'), C: num('spt-C') }, window_days: num('sp-win'), min_days: num('sp-min'),
+  const cuts = [0, 1, 2].map(i => num('spcut-' + i));
+  if (cuts.some(isNaN)) { document.getElementById('sp-msg').textContent = 'Fill every cutoff.'; return; }
+  const body = { cuts, penalty: _sp.cfg.config.penalty.map((_, i) => [num('spp-f-' + i), num('spp-t-' + i)]),
+    work_days: num('sp-wd'), late_allow_min: num('sp-la'),
     strength: { points: Object.fromEntries('ABCD'.split('').map(t => [t, num('spp-' + t)])), trainee_points: Object.fromEntries('ABCD'.split('').map(t => [t, num('sptp-' + t)])),
       bands: _sp.cfg.config.strength.bands.map((_, i) => [num('spb-o-' + i), num('spb-n-' + i)]) } };
   const msg = document.getElementById('sp-msg'); msg.textContent = 'Saving…';
