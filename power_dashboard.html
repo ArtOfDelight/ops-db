@@ -16397,7 +16397,7 @@ function spScoresHtml() {
 
   // Outlet cards: who is rostered where this week, outlet strength (sum of
   // tier points) vs what its orders/day need, and trainee-alone shifts.
-  const tierOf = r => r.is_new ? r.tier + '*' : r.tier;
+  const tierOf = r => r.is_new ? r.scored_tier + '*' : r.scored_tier;   // outlets use last month's scored tier
   const fmtDay = iso => new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
   let shortTotal = 0, aloneTotal = 0, shortOutlets = 0;
   const mix = (d.outlets || []).map(ot => {
@@ -16418,7 +16418,7 @@ function spScoresHtml() {
       <div style="height:6px;background:var(--navy-3);border-radius:3px;margin:4px 0 2px"><div style="height:6px;width:${pct}%;background:${col};border-radius:3px"></div></div>
       ${msgs}
       <div style="margin-top:8px">${rs.map(r => `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--navy-3)">
-        <span class="sp-tier sp-t${r.tier}" style="width:auto;min-width:24px;padding:0 4px;height:24px;line-height:24px;font-size:12px">${tierOf(r)}</span>
+        <span class="sp-tier sp-t${r.scored_tier}" style="width:auto;min-width:24px;padding:0 4px;height:24px;line-height:24px;font-size:12px">${tierOf(r)}</span>
         <span>${escHtml(r.name)}</span>
         <span class="sp-note" style="margin-left:auto">${r.is_new ? 'trainee · ' + r.days + 'd' : spPct(r.error_pct)}</span>
         <b style="min-width:26px;text-align:right">+${r.points}</b></div>`).join('')}</div>
@@ -16435,7 +16435,7 @@ function spScoresHtml() {
       ${['A', 'B', 'C', 'D'].map(t => `<div class="sp-card"><div class="l"><span class="sp-tier sp-t${t}" style="width:20px;height:20px;line-height:20px;font-size:12px">${t}</span> Tier ${t}</div><div class="n">${cnt(t)}</div></div>`).join('')}
       <div class="sp-card"><div class="l"><span class="sp-tier sp-tN" style="width:20px;height:20px;line-height:20px;font-size:12px">N</span> New (joined &lt;${cfg.window_days} days ago)</div><div class="n">${fresh.length}</div></div>
     </div>
-    <div class="sp-sec"><div class="sp-h">🏬 Outlets <span class="sp-note">from this week's roster · strength = sum of tier points vs what the outlet's orders/day need</span></div>
+    <div class="sp-sec"><div class="sp-h">🏬 Outlets <span class="sp-note">from this week's roster · strength = sum of last month's scored-tier points vs what the outlet's orders/day need</span></div>
       <div class="sp-sum" style="margin-bottom:10px">
         <div class="sp-card"><div class="l">Outlets short</div><div class="n" style="color:${shortOutlets ? 'var(--red)' : 'var(--green)'}">${shortOutlets}</div></div>
         <div class="sp-card"><div class="l">Points missing in total</div><div class="n" style="color:${shortTotal ? 'var(--red)' : 'var(--green)'}">${shortTotal}</div></div>
@@ -16526,8 +16526,8 @@ function spBalanceHtml(cfg) {
     res = !b.moves.length ? `<div class="sp-note" style="margin-top:8px"><b style="color:var(--green)">✓ Already balanced — no swap improves it.</b></div>` :
       `<div style="margin-top:10px"><b>${b.moves.length} swap${b.moves.length > 1 ? 's' : ''} suggested</b>
         <table class="sp-t" style="margin-top:6px"><tr><th>#</th><th>Move</th><th></th><th>Move</th></tr>
-        ${b.moves.map((m, i) => `<tr><td>${i + 1}</td><td><span class="sp-tier sp-t${m.a.tier}" style="width:auto;min-width:22px;padding:0 3px;height:22px;line-height:22px;font-size:11px">${m.a.tier}${m.a.is_new ? '*' : ''}</span> <b>${escHtml(m.a.name)}</b> ${escHtml(m.from)} → ${escHtml(m.to)}</td><td>⇄</td>
-          <td><span class="sp-tier sp-t${m.b.tier}" style="width:auto;min-width:22px;padding:0 3px;height:22px;line-height:22px;font-size:11px">${m.b.tier}${m.b.is_new ? '*' : ''}</span> <b>${escHtml(m.b.name)}</b> ${escHtml(m.to)} → ${escHtml(m.from)}</td></tr>`).join('')}</table>
+        ${b.moves.map((m, i) => `<tr><td>${i + 1}</td><td><span class="sp-tier sp-t${m.a.scored_tier}" style="width:auto;min-width:22px;padding:0 3px;height:22px;line-height:22px;font-size:11px">${m.a.scored_tier}${m.a.is_new ? '*' : ''}</span> <b>${escHtml(m.a.name)}</b> ${escHtml(m.from)} → ${escHtml(m.to)}</td><td>⇄</td>
+          <td><span class="sp-tier sp-t${m.b.scored_tier}" style="width:auto;min-width:22px;padding:0 3px;height:22px;line-height:22px;font-size:11px">${m.b.scored_tier}${m.b.is_new ? '*' : ''}</span> <b>${escHtml(m.b.name)}</b> ${escHtml(m.to)} → ${escHtml(m.from)}</td></tr>`).join('')}</table>
         <table class="sp-t" style="margin-top:10px"><tr><th>Outlet</th><th>Need</th><th>Now</th><th>After</th><th>Seniors now → after</th></tr>
         ${b.outlets.map(o => `<tr><td><b>${escHtml(o.outlet)}</b></td><td>${o.need}</td>
           <td style="color:${o.before >= o.need ? 'var(--green)' : 'var(--red)'}">${o.before}</td>
@@ -16548,7 +16548,7 @@ function spBalance() {
   const where = {};   // employee_id → outlet (working copy)
   d.rows.forEach(r => { if (r.outlet in need) where[r.employee_id] = r.outlet; });
   const ppl = d.rows.filter(r => r.employee_id in where);
-  const isSen = r => !r.is_new && senTiers.has(r.tier);
+  const isSen = r => !r.is_new && senTiers.has(r.scored_tier);
   const stats = () => {
     const s = {};
     Object.keys(need).forEach(o => s[o] = { str: 0, sen: 0, vet: 0, n: 0 });
