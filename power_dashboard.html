@@ -16359,6 +16359,7 @@ function spTabsHtml() {
     <button class="sp-tab ${_sp.view === 'scores' ? 'on' : ''}" onclick="_sp.view='scores';spDraw(document.getElementById('pageBody'))">Scores</button>
     <button class="sp-tab ${_sp.view === 'cfg' ? 'on' : ''}" ${_sp.seg === 'all' ? 'disabled title="Edit on the Cloud or Dine-in tab"' : ''} onclick="_sp.view='cfg';spDraw(document.getElementById('pageBody'))">⚙️ Thresholds</button>
     <button class="sp-tab ${_sp.view === 'skills' ? 'on' : ''}" onclick="_sp.view='skills';spDraw(document.getElementById('pageBody'))">🧩 Skills</button>
+    <button class="sp-tab ${_sp.view === 'payplan' ? 'on' : ''}" onclick="_sp.view='payplan';spDraw(document.getElementById('pageBody'))">💰 Pay Plan</button>
   </div>`;
 }
 function spSeg(seg) {
@@ -16369,8 +16370,90 @@ function spSeg(seg) {
 }
 function spDraw(body) {
   if (_sp.view === 'skills') { skRender(body); return; }
+  if (_sp.view === 'payplan') { ppRender(body); return; }
   if (!_sp.data) return;
   body.innerHTML = `${SP_CSS}<div class="sp-wrap">${spTabsHtml()}${_sp.view === 'cfg' ? spCfgHtml() : spScoresHtml()}</div>`;
+}
+// ── 💰 Pay Plan: draft salary calculator (sliders → live per-staff pay). Data:
+// /api/admin/salary/pay-plan (Firestore pay_plan/current). Nothing here touches payroll.
+const _pp = { data: null, V: null };
+const PP_SL = [['Base', [['base', 'Base salary', 8000, 20000, 500]]],
+  ['Trained skills', [['F', 'Foundation trained', 0, 6000, 250], ['C', 'Communication trained', 0, 6000, 250], ['B', 'Barista trained (pro; basic = half)', 0, 6000, 250]]],
+  ['Trainer (per type)', [['TF', 'Foundation trainer', 0, 5000, 250], ['TC', 'Communication trainer', 0, 5000, 250], ['TB', 'Barista trainer', 0, 5000, 250]]],
+  ['Tenure', [['yr', 'Per completed year', 0, 3000, 250]]],
+  ['Tier (monthly)', [['A', 'Tier A', 0, 5000, 250], ['Bt', 'Tier B', 0, 5000, 250], ['Ct', 'Tier C', 0, 5000, 250], ['Dt', 'Tier D', 0, 5000, 250]]]];
+const PP_NM = { F: 'Foundation', C: 'Communication', B: 'Barista' };
+const PP_CSS = `<style>
+.pp-grid{display:grid;grid-template-columns:300px 1fr;gap:14px;margin-top:12px}@media(max-width:900px){.pp-grid{grid-template-columns:1fr}}
+.pp-card{border:1px solid #e4e2dc;border-radius:12px;padding:12px;background:#fff}
+.pp-side{position:sticky;top:8px;align-self:start;max-height:calc(100vh - 140px);overflow:auto}
+.pp-h{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#888;margin:14px 0 4px}
+.pp-sl{margin:6px 0 10px}.pp-sl .t{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:#555}
+.pp-sl .v{font-size:18px;font-weight:700;color:#2f6fdb;font-variant-numeric:tabular-nums}.pp-sl input{width:100%;accent-color:#2f6fdb}
+.pp-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}@media(max-width:700px){.pp-kpis{grid-template-columns:repeat(2,1fr)}}
+.pp-kpis .l{color:#888;font-size:11px}.pp-kpis .n{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.pp-tbl{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+.pp-tbl th,.pp-tbl td{padding:5px 6px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap}.pp-tbl th{color:#888;font-weight:600}
+.pp-tbl .l{text-align:left}.pp-up{color:#1f8a4c}.pp-down{color:#c2412d;font-weight:600}.pp-anc{background:#fff7d6}.pp-sc{overflow-x:auto}
+</style>`;
+async function ppRender(body) {
+  body.innerHTML = `${SP_CSS}<div class="sp-wrap">${spTabsHtml()}<div class="tm-empty">Loading pay plan…</div></div>`;
+  if (!_pp.data) {
+    try { _pp.data = await sfFetch('/api/admin/salary/pay-plan'); }
+    catch (e) { body.innerHTML = `${SP_CSS}<div class="sp-wrap">${spTabsHtml()}${errBox(escHtml(e.message))}</div>`; return; }
+  }
+  if (!_pp.V) { _pp.V = { ..._pp.data.defaults }; try { Object.assign(_pp.V, JSON.parse(localStorage.ppCalc || '{}')); } catch (e) {} }
+  if (_currentPage !== 'staffperf' || _sp.view !== 'payplan') return;
+  const V = _pp.V;
+  body.innerHTML = `${SP_CSS}${PP_CSS}<div class="sp-wrap">${spTabsHtml()}
+    <div class="sp-note">Draft ${escHtml(_pp.data.version || '')} — drag to change amounts; everything updates live. Nothing is saved to payroll.</div>
+    <div class="pp-grid"><div class="pp-card pp-side">${PP_SL.map(([g, list]) => `<div class="pp-h">${g}</div>` + list.map(([k, l, mn, mx, st]) =>
+      `<div class="pp-sl"><div class="t"><span>${l}</span><span class="v" id="ppv_${k}"></span></div><input type="range" min="${mn}" max="${mx}" step="${st}" value="${V[k]}" oninput="_pp.V['${k}']=+this.value;ppCalc()"></div>`).join('')).join('')}
+      <button class="sp-tab" onclick="_pp.V={..._pp.data.defaults};try{localStorage.removeItem('ppCalc')}catch(e){};ppRender(document.getElementById('pageBody'))">Reset to ${escHtml(_pp.data.version || 'draft')}</button></div>
+    <div><div class="pp-kpis">
+      <div class="pp-card"><div class="l">Paid today / month</div><div class="n" id="ppkOld"></div></div>
+      <div class="pp-card"><div class="l">Plan / month</div><div class="n" id="ppkNew"></div></div>
+      <div class="pp-card"><div class="l">Extra cost (incl. protection)</div><div class="n" id="ppkExt"></div></div>
+      <div class="pp-card"><div class="l">Below today (protected)</div><div class="n" id="ppkBelow"></div></div></div>
+      <div class="pp-card"><div class="sp-note" id="ppAnch"></div>
+      <div class="pp-h">Dine-in</div><div class="pp-sc"><table class="pp-tbl" id="ppTd"></table></div>
+      <div class="pp-h">Cloud</div><div class="pp-sc"><table class="pp-tbl" id="ppTc"></table></div></div></div></div></div>`;
+  ppCalc();
+}
+function ppPay(s) {
+  const V = _pp.V, tr = {}, tn = {};
+  for (const z of s.tr) tr[z] = z === 'B' && !s.pro ? V.B / 2 : V[z];
+  for (const z of s.tn) tn[z] = V['T' + z];
+  const tier = { A: V.A, B: V.Bt, C: V.Ct, D: V.Dt }[s.t] || 0;
+  const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+  return { tr, tn, tier, tot: V.base + sum(tr) + sum(tn) + V.yr * s.y + tier };
+}
+function ppTable(cloud) {
+  const V = _pp.V, K = cloud ? ['F'] : ['F', 'C', 'B'], R = x => '₹' + Math.round(x).toLocaleString('en-IN');
+  let h = `<tr><th class="l">Name</th><th class="l">Outlet</th><th>Base</th>${K.map(z => `<th>${PP_NM[z]} trained</th>`).join('')}${K.map(z => `<th>${PP_NM[z]} trainer</th>`).join('')}<th>Yrs</th><th>Year ₹</th><th class="l">Tier</th><th>Tier ₹</th><th>Old</th><th>New</th><th>Change</th></tr>`;
+  let o = 0, n = 0;
+  for (const s of _pp.data.staff.filter(x => x.cloud === cloud)) {
+    const p = ppPay(s), d = p.tot - s.old; o += s.old; n += p.tot;
+    h += `<tr class="${s.n === 'Sailo' || s.n === 'Kaiku' ? 'pp-anc' : ''}"><td class="l">${escHtml(s.n)} <span class="sp-note">${escHtml(s.i)}</span></td><td class="l">${escHtml(s.o)}</td><td>${R(V.base)}</td>`
+      + K.map(z => `<td>${p.tr[z] === undefined ? '—' : R(p.tr[z]) + (z === 'B' ? (s.pro ? ' <small>pro</small>' : ' <small>basic</small>') : '')}</td>`).join('')
+      + K.map(z => `<td>${s.tn.includes(z) ? (V['T' + z] ? R(V['T' + z]) : '✓') : '—'}</td>`).join('')
+      + `<td>${s.y}</td><td>${R(V.yr * s.y)}</td><td class="l">${s.t}${s.tset ? '' : '*'}</td><td>${R(p.tier)}</td><td>${R(s.old)}</td><td><b>${R(p.tot)}</b></td><td class="${d > 0 ? 'pp-up' : d < 0 ? 'pp-down' : ''}">${d > 0 ? '+' : ''}${R(d)}</td></tr>`;
+  }
+  return h + `<tr><td class="l" colspan="${7 + 2 * K.length}"><b>Total</b></td><td><b>${R(o)}</b></td><td><b>${R(n)}</b></td><td><b>${n >= o ? '+' : ''}${R(n - o)}</b></td></tr>`;
+}
+function ppCalc() {
+  const V = _pp.V, S = _pp.data.staff, R = x => '₹' + Math.round(x).toLocaleString('en-IN'), $ = id => document.getElementById(id);
+  if (!$('ppkOld')) return;
+  for (const [, list] of PP_SL) for (const [k] of list) $('ppv_' + k).textContent = R(V[k]);
+  try { localStorage.ppCalc = JSON.stringify(V); } catch (e) {}
+  let o = 0, n = 0; const below = [];
+  for (const s of S) { const t = ppPay(s).tot; o += s.old; n += Math.max(t, s.old); if (t < s.old) below.push(`${s.n} −${R(s.old - t)}`); }
+  $('ppkOld').textContent = R(o); $('ppkNew').textContent = R(n);
+  $('ppkExt').textContent = `${n >= o ? '+' : ''}${R(n - o)} (${((n - o) / o * 100).toFixed(1)}%)`;
+  $('ppkBelow').textContent = below.length;
+  const sa = S.find(s => s.n === 'Sailo'), ka = S.find(s => s.n === 'Kaiku');
+  $('ppAnch').innerHTML = `Anchors — Sailo: <b>${sa ? R(ppPay(sa).tot) : '—'}</b>${sa ? ` (today ${R(sa.old)})` : ''} · Kaiku: <b>${ka ? R(ppPay(ka).tot) : '—'}</b>${ka ? ` (today ${R(ka.old)})` : ''} · Below today: ${escHtml(below.join(', ')) || 'none'}`;
+  $('ppTd').innerHTML = ppTable(false); $('ppTc').innerHTML = ppTable(true);
 }
 function spScoresHtml() {
   const d = _sp.data, cfg = d.config, C = cfg.cuts;
