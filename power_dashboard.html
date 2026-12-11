@@ -8015,12 +8015,99 @@ function renderDailyBriefPage() {
         <span class="db2-updated" id="db2Updated"></span>
         <button class="ex-btn sm" id="db2Reload" onclick="briefFetch(true)">↻ Refresh</button>
       </div>
+      <div id="crCards"></div>
       <div id="briefBody"></div>
     </div>`;
+  crLoad();
   const shown = _briefByDays[_briefDays];
   if (shown?.metrics) renderBriefResult(shown);
   else document.getElementById('briefBody').innerHTML = '<div class="db2-loading">Loading the numbers…</div>';
   briefFetch();
+}
+
+// ── Complaint review cards: complaints auto-refund left for a person ──
+let _crItems = [], _crIdx = 0;
+async function crLoad() {
+  try {
+    const r = await fetch(`${API}/api/admin/complaint-reviews`, { headers: { Authorization: `Bearer ${_lsToken}` } });
+    const d = await r.json();
+    _crItems = d.items || [];
+    if (_crIdx >= _crItems.length) _crIdx = 0;
+  } catch (e) { _crItems = []; }
+  crRender();
+}
+function crRender(msg) {
+  const el = document.getElementById('crCards');
+  if (!el) return;
+  if (!_crItems.length) { el.innerHTML = ''; return; }
+  const c = _crItems[_crIdx];
+  const esc = v => String(v ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  const full = Number(c.recommended) || 0;
+  const exp = c.expires ? new Date(c.expires) : null;
+  const hrs = exp ? Math.round((exp - Date.now()) / 36e5) : null;
+  const expTxt = exp ? `${exp.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}${hrs !== null ? ` (${hrs < 0 ? 'expired' : hrs + 'h left'})` : ''}` : '—';
+  const pctBtn = p => {
+    const amt = Math.round(full * p / 100);
+    const dis = p < 100 && c.partial_allowed === false ? 'disabled title="Platform does not allow a partial refund here"' : '';
+    return `<button class="ex-btn sm" ${dis} onclick="crResolve(${amt})">${p}% · ₹${amt}</button>`;
+  };
+  const photos = (c.photos || []).map(u => `<a href="${esc(u)}" target="_blank"><img src="${esc(u)}" style="height:140px;border-radius:8px;border:1px solid var(--border)"></a>`).join('');
+  const row = (k, v) => v === null || v === undefined || v === '' ? '' : `<div><span style="color:var(--ink-3)">${k}:</span> ${esc(v)}</div>`;
+  el.innerHTML = `
+    <div id="crCard" style="border:2px solid #e65100;border-radius:12px;padding:14px 16px;margin:0 0 16px;background:var(--surface);touch-action:pan-y">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+        <b style="color:#e65100">🚨 Complaint needs your decision</b>
+        <span style="color:var(--ink-3);font-size:12px">${_crIdx + 1} of ${_crItems.length}</span>
+        <span style="flex:1"></span>
+        <button class="ex-btn sm" onclick="crMove(-1)" ${_crItems.length < 2 ? 'disabled' : ''}>←</button>
+        <button class="ex-btn sm" onclick="crMove(1)" ${_crItems.length < 2 ? 'disabled' : ''}>→</button>
+      </div>
+      <div style="font-size:13px;line-height:1.6">
+        <div><b>${esc((c.platform || '').toUpperCase())}</b> · ${esc(c.outlet)} · order ${esc(c.order_id)}</div>
+        <div><b>${esc(c.issue)}</b>${c.item ? ' — ' + esc(c.item) : ''}</div>
+        ${row('Customer says', c.comment)}
+        ${row('Why held', c.reason)}
+        ${row('Customer', [c.customer_name, c.customer_orders != null ? c.customer_orders + ' orders' : '', c.customer_complaints != null ? c.customer_complaints + ' complaints' : ''].filter(Boolean).join(' · '))}
+        ${row('Bill', c.bill != null ? '₹' + c.bill : '')}
+        ${row('Platform suggests', '₹' + full)}
+        <div><span style="color:var(--ink-3)">Expires:</span> <b>${esc(expTxt)}</b></div>
+      </div>
+      ${photos ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">${photos}</div>` : '<div style="color:var(--ink-3);font-size:12px;margin:8px 0">No photos</div>'}
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px">
+        ${pctBtn(100)} ${pctBtn(75)} ${pctBtn(50)}
+        <input id="crCustom" type="number" min="1" max="${full}" placeholder="₹ custom" style="width:90px;padding:4px 6px" ${c.partial_allowed === false ? 'disabled' : ''}>
+        <button class="ex-btn sm" onclick="crResolve(Number(document.getElementById('crCustom').value))" ${c.partial_allowed === false ? 'disabled' : ''}>Refund custom</button>
+        <button class="ex-btn sm" onclick="crResolve(0)">No refund</button>
+      </div>
+      ${msg ? `<div style="margin-top:8px;font-size:12px">${msg}</div>` : ''}
+    </div>`;
+  // Swipe left / right to move between complaints (phone / Ops DB app)
+  const card = document.getElementById('crCard');
+  let x0 = null;
+  card.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+  card.addEventListener('touchend', e => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 50 && _crItems.length > 1) crMove(dx < 0 ? 1 : -1);
+  }, { passive: true });
+}
+function crMove(d) { _crIdx = (_crIdx + d + _crItems.length) % _crItems.length; crRender(); }
+async function crResolve(amount) {
+  const c = _crItems[_crIdx];
+  if (!c || isNaN(amount) || amount < 0) return;
+  if (amount > Number(c.recommended)) { crRender(`<span style="color:var(--red,#c62828)">Max is ₹${c.recommended}</span>`); return; }
+  crRender('Sending…');
+  try {
+    const r = await fetch(`${API}/api/admin/complaint-reviews/${encodeURIComponent(c.id)}/resolve`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${_lsToken}` },
+      body: JSON.stringify({ amount }),
+    });
+    const d = await r.json();
+    if (!r.ok) { crRender(`<span style="color:var(--red,#c62828)">✗ ${String(d.detail || 'Failed').replace(/</g, '&lt;')}</span>`); return; }
+    _crItems.splice(_crIdx, 1);
+    if (_crIdx >= _crItems.length) _crIdx = 0;
+    crRender(_crItems.length ? `✓ ${amount ? '₹' + amount + ' refunded' : 'Marked no refund'}` : '');
+  } catch (e) { crRender(`<span style="color:var(--red,#c62828)">✗ ${e.message}</span>`); }
 }
 
 function briefSetDays(n) {
