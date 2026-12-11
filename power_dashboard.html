@@ -3216,7 +3216,8 @@ function orRenderTable(outlets, el) {
   const thead = `<thead><tr>
     <th ${thL}>Outlet</th>
     <th ${th}>High %</th>
-    <th ${th}>Error %</th>
+    <th ${th} title="Low rated + IGCC marked staff mistake (what incentives use)">Staff Error %</th>
+    <th ${th} title="Low rated + every IGCC, incl. difficulty-in-order ones">All Error %</th>
     <th ${th}>Net %</th>
     <th ${th}>Swiggy Impressions</th>
     <th ${th}>Swiggy L2M</th>
@@ -3253,6 +3254,7 @@ function orRenderTable(outlets, el) {
       ${tdL(o.outlet_code + fsFlag(o.outlet_code))}
       ${td(o.high_rate_pct + '%', highCls)}
       ${td(`<a href="javascript:void(0)" onclick="orOpenMistakes('${o.outlet_code}')" title="Show this outlet's low ratings and complaints for this range" style="color:inherit;text-decoration:underline dotted">${o.error_rate_pct}%</a>`, errCls)}
+      ${td(o.error_rate_all_pct != null ? o.error_rate_all_pct + '%' : '—', o.error_rate_all_pct < 1 ? 'good' : o.error_rate_all_pct < 2 ? 'warn' : 'bad')}
       ${td(o.net_pct + '%', netCls)}
       ${td(o.swiggy_impressions != null ? o.swiggy_impressions.toLocaleString('en-IN') : '—')} ${td(o.swiggy_i2m != null ? o.swiggy_i2m + '%' : '—')} ${td(o.swiggy_m2o != null ? o.swiggy_m2o + '%' : '—')}
       ${td(o.zomato_impressions != null ? o.zomato_impressions.toLocaleString('en-IN') : '—')} ${td(o.zomato_i2m != null ? o.zomato_i2m + '%' : '—')} ${td(o.zomato_m2o != null ? o.zomato_m2o + '%' : '—')}
@@ -3294,6 +3296,7 @@ function orRenderTable(outlets, el) {
     ${tdTL('Total / Avg')}
     ${tdT(tRista > 0 ? (tHigh / tRista * 100).toFixed(1) + '%' : '—', tRista > 0 ? (tHigh/tRista*100 >= 20 ? 'good' : tHigh/tRista*100 >= 10 ? 'warn' : 'bad') : '')}
     ${tdT(tRista > 0 ? (tErrors / tRista * 100).toFixed(1) + '%' : '—', tRista > 0 ? (tErrors/tRista*100 < 1 ? 'good' : tErrors/tRista*100 < 2 ? 'warn' : 'bad') : '')}
+    ${(() => { const a = tLow + sum('igcc_all'); const p = tRista > 0 ? a / tRista * 100 : null; return tdT(p === null ? '—' : p.toFixed(1) + '%', p === null ? '' : p < 1 ? 'good' : p < 2 ? 'warn' : 'bad'); })()}
     ${tdT(tRista > 0 ? ((tHigh - tErrors) / tRista * 100).toFixed(1) + '%' : '—', tRista > 0 ? ((tHigh-tErrors)/tRista*100 >= 10 ? 'good' : (tHigh-tErrors)/tRista*100 >= 0 ? '' : 'bad') : '')}
     ${tdT(sum('swiggy_impressions').toLocaleString('en-IN'))} ${tdT(avgPct('swiggy_i2m'))} ${tdT(avgPct('swiggy_m2o'))}
     ${tdT(sum('zomato_impressions').toLocaleString('en-IN'))} ${tdT(avgPct('zomato_i2m'))} ${tdT(avgPct('zomato_m2o'))}
