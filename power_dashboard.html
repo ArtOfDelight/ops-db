@@ -1419,6 +1419,9 @@ div[style*="overflow-x:auto"] table tbody tr:hover td:first-child { background: 
       <button class="sb-item" id="sbitem-orderaudit" onclick="navTo('orderaudit')">
         <span class="sb-icon">📦</span> Order Audit
       </button>
+      <button class="sb-item" id="sbitem-oostracker" onclick="navTo('oostracker')">
+        <span class="sb-icon">🚫</span> Out of Stock
+      </button>
       <button class="sb-item" id="sbitem-technicians" onclick="navTo('technicians')">
         <span class="sb-icon">📞</span> Technicians
       </button>
@@ -1512,12 +1515,12 @@ function toggleSbGroup(name) {
 function navTo(page) {
   if (!_lsToken) { opsdbShowLogin(); return; }
   if (!opsdbCanSee(page)) { page = opsdbFirstPage(); if (!page) { pageBodyNoAccess(); return; } }
-  ['brief','appdownload','power','signin','scorecard','staffperf','ratings','products','recon','rrrecon','roster','outlets','paidleaves','complaints','reviews','checklist','opsreview','customers','tokenhealth','incpayout','outletvisit','stafffeedback','kitchenextra','ownlyanalytics','comments','broadcast','expansion','tasks','travelappr','salaryflags','salaries','livesalary','referrals','advances','cashfree','accounting','production','access','pestcontrol','orderaudit','ristaprices','ristastock','catalogue','missinginfo','checklisteditor','housemade','technicians','tshirts','van','decisions'].forEach(id => {
+  ['brief','appdownload','power','signin','scorecard','staffperf','ratings','products','recon','rrrecon','roster','outlets','paidleaves','complaints','reviews','checklist','opsreview','customers','tokenhealth','incpayout','outletvisit','stafffeedback','kitchenextra','ownlyanalytics','comments','broadcast','expansion','tasks','travelappr','salaryflags','salaries','livesalary','referrals','advances','cashfree','accounting','production','access','pestcontrol','orderaudit','ristaprices','ristastock','catalogue','missinginfo','checklisteditor','housemade','technicians','oostracker','tshirts','van','decisions'].forEach(id => {
     const btn = document.getElementById('sbitem-' + id);
     if (btn) btn.classList.toggle('active', id === page);
   });
-  const titles = { appdownload: '📲 App Download', ownlyanalytics: '📈 Ownly Analytics', kitchenextra: '⏱️ Extra Hours', brief: '📋 Daily Brief', power: '⚡ Power Status', signin: '🕐 Attendance Report', scorecard: '👥 Employee Dashboard', staffperf: '🏅 Staff Performance', ratings: '⭐ Outlet Performance', products: '🍽️ Product Rankings', recon: '💰 Daily Recon', rrrecon: '🏦 RR Reconciliation', roster: '🍳 Roster', outlets: '🏬 Outlets & Managers', paidleaves: '🌴 Paid Leaves', complaints: '🚫 Denied IGCCs', reviews: '📝 Reviews & AI Summary', checklist: '✅ Checklist Status', opsreview: '🗒️ Daily Review Status', customers: '👤 New vs Repeat Customers', tokenhealth: '🔑 Token Health', incpayout: '🏧 Incentive Payout', travelappr: '🛺 Travel Approvals', salaryflags: '🚩 Salary Flags', salaries: '💵 Salaries', livesalary: '💰 Live Salary', referrals: '🤝 Referral Payments', advances: '💳 Advances', outletvisit: '🏪 Outlet Visit Report', stafffeedback: '💬 Staff Feedback', comments: '💬 Dashboard Comments', broadcast: '📣 Broadcast', expansion: '🚀 Expansion', tasks: '🗂️ Task Manager', access: '🔐 Access', accounting: '📒 Accounting Dashboard', production: '🏭 Supply Chain Dashboard', pestcontrol: '🐜 Pest Control', orderaudit: '📦 Order Audit', ristaprices: '🏷️ Price Changes', ristastock: '📦 Rista Item Manager', catalogue: '🖼️ Catalogue', tshirts: '👕 Staff T-Shirts', van: '🚐 Van Tracker', missinginfo: '🪪 Missing Staff Info', checklisteditor: '📝 Checklist Editor', housemade: '🏭 Housemade Tracker', technicians: '📞 Technicians', decisions: '⚖️ Decision Log' };
-  const groupOf = { scorecard:'performance', staffperf:'performance', ratings:'performance', products:'performance', reviews:'performance', customers:'performance', ownlyanalytics:'performance', recon:'finance', rrrecon:'finance', tokenhealth:'finance', incpayout:'finance', travelappr:'finance', salaryflags:'finance', salaries:'finance', livesalary:'finance', referrals:'finance', advances:'finance', roster:'operations', checklist:'operations', checklisteditor:'operations', housemade:'operations', technicians:'operations', opsreview:'operations', outletvisit:'operations', kitchenextra:'operations', pestcontrol:'operations', orderaudit:'operations', ristaprices:'operations', ristastock:'operations', outlets:'management', paidleaves:'management', complaints:'management', comments:'management', broadcast:'management', expansion:'management', catalogue:'management', tshirts:'management', van:'operations', missinginfo:'management' };
+  const titles = { appdownload: '📲 App Download', ownlyanalytics: '📈 Ownly Analytics', kitchenextra: '⏱️ Extra Hours', brief: '📋 Daily Brief', power: '⚡ Power Status', signin: '🕐 Attendance Report', scorecard: '👥 Employee Dashboard', staffperf: '🏅 Staff Performance', ratings: '⭐ Outlet Performance', products: '🍽️ Product Rankings', recon: '💰 Daily Recon', rrrecon: '🏦 RR Reconciliation', roster: '🍳 Roster', outlets: '🏬 Outlets & Managers', paidleaves: '🌴 Paid Leaves', complaints: '🚫 Denied IGCCs', reviews: '📝 Reviews & AI Summary', checklist: '✅ Checklist Status', opsreview: '🗒️ Daily Review Status', customers: '👤 New vs Repeat Customers', tokenhealth: '🔑 Token Health', incpayout: '🏧 Incentive Payout', travelappr: '🛺 Travel Approvals', salaryflags: '🚩 Salary Flags', salaries: '💵 Salaries', livesalary: '💰 Live Salary', referrals: '🤝 Referral Payments', advances: '💳 Advances', outletvisit: '🏪 Outlet Visit Report', stafffeedback: '💬 Staff Feedback', comments: '💬 Dashboard Comments', broadcast: '📣 Broadcast', expansion: '🚀 Expansion', tasks: '🗂️ Task Manager', access: '🔐 Access', accounting: '📒 Accounting Dashboard', production: '🏭 Supply Chain Dashboard', pestcontrol: '🐜 Pest Control', orderaudit: '📦 Order Audit', ristaprices: '🏷️ Price Changes', ristastock: '📦 Rista Item Manager', catalogue: '🖼️ Catalogue', tshirts: '👕 Staff T-Shirts', van: '🚐 Van Tracker', missinginfo: '🪪 Missing Staff Info', checklisteditor: '📝 Checklist Editor', housemade: '🏭 Housemade Tracker', technicians: '📞 Technicians', oostracker: '🚫 Out of Stock', decisions: '⚖️ Decision Log' };
+  const groupOf = { scorecard:'performance', staffperf:'performance', ratings:'performance', products:'performance', reviews:'performance', customers:'performance', ownlyanalytics:'performance', recon:'finance', rrrecon:'finance', tokenhealth:'finance', incpayout:'finance', travelappr:'finance', salaryflags:'finance', salaries:'finance', livesalary:'finance', referrals:'finance', advances:'finance', roster:'operations', checklist:'operations', checklisteditor:'operations', housemade:'operations', technicians:'operations', oostracker:'operations', opsreview:'operations', outletvisit:'operations', kitchenextra:'operations', pestcontrol:'operations', orderaudit:'operations', ristaprices:'operations', ristastock:'operations', outlets:'management', paidleaves:'management', complaints:'management', comments:'management', broadcast:'management', expansion:'management', catalogue:'management', tshirts:'management', van:'operations', missinginfo:'management' };
   if (groupOf[page]) {
     const g = document.getElementById('sbgroup-' + groupOf[page]);
     if (g) g.classList.add('open');
@@ -1575,6 +1578,7 @@ function navTo(page) {
   if (page === 'missinginfo') renderMissingInfoPage();
   if (page === 'checklisteditor') renderChecklistEditorPage();
   if (page === 'technicians') renderTechniciansPage();
+  if (page === 'oostracker') renderOosTrackerPage();
   if (page === 'housemade') hmRender(document.getElementById('pageBody'));
   if (page === 'tasks')       renderTasksPage();
   if (page === 'decisions')   renderDecisionsPage();
@@ -19238,6 +19242,143 @@ async function tcDelete(id) {
   if (!confirm(`Delete ${r ? r.name : 'contact'}?`)) return;
   try { await sfFetch(`/api/admin/technicians/${encodeURIComponent(id)}`, { method: 'DELETE' }); renderTechniciansPage(); }
   catch (e) { alert('Delete failed: ' + e.message); }
+}
+
+// ── Out of Stock tracker: same data as the Ops app Stock section ──
+// /api/admin/oos/* (15-min threshold checks, events, exclude) + /api/admin/zero-audits
+const _oos = { view: 'outlets', items: [], outlet: null, openSku: null, q: '', rista: null, za: null, zaDays: 7, zaOutlet: null, sheet: null };
+function oosTime(iso) { if (!iso) return '—'; const d = new Date(iso); return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', timeZone: 'Asia/Kolkata' }) + ', ' + d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' }); }
+function oosDur(m) { if (m == null) return '—'; const h = Math.floor(m / 60); return h ? `${h}h ${m % 60}m` : `${m % 60}m`; }
+function oosQty(q, u) { return q == null ? '—' : `${Number(Number(q).toFixed(2))}${u ? ' ' + u : ''}`; }
+function oosGroup(list, key) { const m = new Map(); list.forEach(x => m.set(key(x), [...(m.get(key(x)) || []), x])); return [...m.entries()]; }
+async function renderOosTrackerPage() {
+  const body = document.getElementById('pageBody');
+  body.innerHTML = '<div style="padding:20px">Loading…</div>';
+  try {
+    if (_oos.view === 'rista') _oos.rista = await sfFetch('/api/admin/oos/rista-status');
+    else if (_oos.view === 'zero') _oos.za = (await sfFetch(`/api/admin/zero-audits?days=${_oos.zaDays}`)).audits || [];
+    else _oos.items = (await sfFetch('/api/admin/oos/items')).items || [];
+  } catch (e) { body.innerHTML = `<div style="padding:20px;color:#b91c1c">${sfEsc(e.message)}</div>`; return; }
+  oosDraw();
+}
+function oosRows() {
+  return _oos.items.flatMap(i => i.outlets.map(o => ({ ...o, sku: i.sku, name: i.name, category: i.category || 'Other', unit: i.unit })));
+}
+function oosSetView(v) { _oos.view = v; _oos.outlet = null; renderOosTrackerPage(); }
+const oosBtn = 'padding:5px 10px;border:1px solid #d1d5db;background:#fff;border-radius:6px;cursor:pointer;font-size:12px';
+const oosRed = 'padding:5px 10px;border:1px solid #fecaca;color:#b91c1c;background:#fff;border-radius:6px;cursor:pointer;font-size:12px';
+function oosCount(n, of) { const c = n ? '#DC2626' : '#059669', bg = n ? '#FEE2E2' : '#D1FAE5'; return `<span style="display:inline-block;min-width:44px;text-align:center;padding:4px 6px;border-radius:8px;background:${bg};color:${c};font-weight:800">${n}<span style="font-weight:500;font-size:11px"> ${of || 'out'}</span></span>`; }
+function oosDraw() {
+  const body = document.getElementById('pageBody');
+  const rows = oosRows(), tracked = rows.filter(r => r.status !== 'excluded'), excl = rows.filter(r => r.status === 'excluded');
+  const tabs = [['outlets', 'By outlet'], ['items', 'By item'], ['excluded', `Excluded${excl.length ? ` (${excl.length})` : ''}`], ['rista', 'Rista stock status'], ['zero', 'Zero audits']]
+    .map(([k, l]) => `<button onclick="oosSetView('${k}')" style="padding:7px 14px;border:1px solid ${_oos.view === k ? '#111' : '#d1d5db'};background:${_oos.view === k ? '#111' : '#fff'};color:${_oos.view === k ? '#fff' : '#111'};border-radius:8px;cursor:pointer;font-size:13px">${l}</button>`).join(' ');
+  const last = rows.map(r => r.checked_at).filter(Boolean).sort().pop();
+  let html = '';
+  const dot = r => `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${r.status === 'out' ? '#DC2626' : r.status === 'ok' ? '#059669' : '#9CA3AF'};margin-right:6px"></span>`;
+  const rowTr = (r, showOutlet) => `<tr style="cursor:pointer" onclick="oosOpen('${sfEsc(r.sku)}','${sfEsc(r.store_code)}')">
+    <td>${dot(r)}${sfEsc(showOutlet ? r.outlet_name : r.name)}</td><td style="color:var(--ink-3)">${showOutlet ? '' : sfEsc(r.category)}</td>
+    <td>${r.status === 'untracked' ? '<span style="color:var(--ink-3)">No stock record in Rista</span>' : oosQty(r.qty, r.unit)}</td><td>${oosQty(r.threshold)}</td>
+    <td style="font-weight:700;color:#DC2626">${r.status === 'out' ? oosDur(r.op_minutes) : ''}</td>
+    <td style="color:var(--ink-3)">${r.status === 'out' && r.since ? 'since ' + oosTime(r.since) : ''}</td></tr>`;
+  const head = '<thead><tr><th>Item</th><th>Category</th><th>Qty now</th><th>Threshold</th><th>Out for</th><th></th></tr></thead>';
+  if (_oos.view === 'outlets') {
+    const outlets = oosGroup(tracked, r => r.store_code).map(([sc, rs]) => ({ sc, name: rs[0].outlet_name, rows: rs, out: rs.filter(r => r.status === 'out').sort((a, b) => (b.op_minutes || 0) - (a.op_minutes || 0)) }))
+      .sort((a, b) => b.out.length - a.out.length || a.name.localeCompare(b.name));
+    const o = outlets.find(x => x.sc === _oos.outlet);
+    if (o) {
+      const ins = o.rows.filter(r => r.status !== 'out').sort((a, b) => a.name.localeCompare(b.name));
+      html = `<button onclick="_oos.outlet=null;oosDraw()" style="${oosBtn};margin-bottom:10px">← All outlets</button>
+        <h3 style="margin:4px 0 10px">${sfEsc(o.name)} <span style="font-weight:400;color:var(--ink-3);font-size:13px">${o.out.length} out of ${o.rows.length} tracked items</span></h3>
+        <table class="data-table" style="width:100%;font-size:13px">${head}<tbody>
+        ${o.out.length ? oosGroup(o.out, r => r.category).map(([c, rs]) => `<tr><td colspan="6" style="background:#f3f4f6;font-weight:700">${sfEsc(c)} · ${rs.length}</td></tr>` + rs.map(r => rowTr(r)).join('')).join('') : '<tr><td colspan="6" style="color:#059669;font-weight:600">✓ Everything in stock</td></tr>'}
+        <tr><td colspan="6" style="background:#f3f4f6;font-weight:700">In stock · ${ins.length}</td></tr>${ins.map(r => rowTr(r)).join('')}</tbody></table>`;
+    } else {
+      html = `<div style="margin-bottom:10px"><b style="color:#DC2626">${tracked.filter(r => r.status === 'out').length}</b> items out across ${outlets.filter(x => x.out.length).length} outlets</div>
+        <table class="data-table" style="width:100%;font-size:13px"><thead><tr><th>Out</th><th>Outlet</th><th>Longest out</th><th>Items out</th></tr></thead><tbody>
+        ${outlets.map(x => `<tr style="cursor:pointer" onclick="_oos.outlet='${sfEsc(x.sc)}';oosDraw()"><td>${oosCount(x.out.length)}</td><td style="font-weight:600">${sfEsc(x.name)}</td>
+          <td>${x.out[0] ? `${sfEsc(x.out[0].name)} · <b>${oosDur(x.out[0].op_minutes)}</b>` : `All ${x.rows.length} items in stock`}</td>
+          <td style="color:var(--ink-3)">${x.out.slice(0, 6).map(r => sfEsc(r.name)).join(', ')}${x.out.length > 6 ? ` +${x.out.length - 6}` : ''}</td></tr>`).join('')}</tbody></table>`;
+    }
+  } else if (_oos.view === 'items') {
+    const q = _oos.q.trim().toLowerCase();
+    const list = _oos.items.filter(i => !q || i.name.toLowerCase().includes(q) || i.sku.toLowerCase().includes(q)).filter(i => q || i.out_count > 0);
+    html = `<input id="oosSearch" value="${sfEsc(_oos.q)}" placeholder="Search any item or SKU" oninput="_oos.q=this.value;oosDraw();const el=document.getElementById('oosSearch');el.focus();el.setSelectionRange(el.value.length,el.value.length)" style="width:320px;max-width:100%;padding:7px 10px;border:1px solid #d1d5db;border-radius:8px;margin-bottom:10px">
+      <table class="data-table" style="width:100%;font-size:13px"><thead><tr><th>Out</th><th>Item</th><th>Category</th><th>Longest</th><th>Outlets out</th><th></th></tr></thead><tbody>
+      ${list.map(i => {
+        const its = tracked.filter(r => r.sku === i.sku); if (!its.length) return '';
+        const outs = its.filter(r => r.status === 'out'), open = _oos.openSku === i.sku;
+        const sorted = [...its].sort((a, b) => (a.status !== 'out') - (b.status !== 'out') || (b.op_minutes || 0) - (a.op_minutes || 0) || a.outlet_name.localeCompare(b.outlet_name));
+        return `<tr style="cursor:pointer" onclick="_oos.openSku=${open ? 'null' : `'${sfEsc(i.sku)}'`};oosDraw()"><td>${oosCount(outs.length, 'of ' + its.length)}</td><td style="font-weight:600">${sfEsc(i.name)}</td><td style="color:var(--ink-3)">${sfEsc(i.category || '')}</td>
+          <td>${outs.length ? oosDur(Math.max(0, ...outs.map(r => r.op_minutes || 0))) : ''}</td><td>${outs.map(r => `<span style="display:inline-block;background:#FEE2E2;color:#DC2626;border-radius:4px;padding:1px 5px;margin:1px;font-size:11px;font-weight:700">${sfEsc(r.outlet_code)}</span>`).join('')}</td><td>${open ? '▲' : '▼'}</td></tr>
+          ${open ? `<tr><td colspan="6" style="background:#fafafa;padding:8px 16px"><table class="data-table" style="width:100%;font-size:12px">${head.replace('Item', 'Outlet')}<tbody>${sorted.map(r => rowTr(r, true)).join('')}</tbody></table>
+            <button onclick="event.stopPropagation();oosExclude('${sfEsc(i.sku)}',null,true,'Stop tracking ${sfEsc(i.name).replace(/'/g, '')} at every outlet?')" style="${oosRed};margin-top:8px">Exclude at all outlets</button></td></tr>` : ''}`;
+      }).join('') || `<tr><td colspan="6" style="color:var(--ink-3)">${q ? 'No match' : 'Nothing out of stock'}</td></tr>`}</tbody></table>`;
+  } else if (_oos.view === 'excluded') {
+    html = `<table class="data-table" style="width:100%;font-size:13px"><thead><tr><th>Item</th><th>Outlet</th><th>Excluded</th><th></th></tr></thead><tbody>
+      ${oosGroup(excl, r => r.sku).map(([sku, rs]) => `<tr><td colspan="3" style="background:#f3f4f6;font-weight:700">${sfEsc(rs[0].name)} · ${rs.length} outlet${rs.length > 1 ? 's' : ''}</td>
+        <td style="background:#f3f4f6">${rs.length > 1 ? `<button onclick="oosExclude('${sfEsc(sku)}',null,false)" style="${oosBtn}">Include all</button>` : ''}</td></tr>` +
+        rs.map(r => `<tr><td></td><td>${sfEsc(r.outlet_name)}</td><td style="color:var(--ink-3)">${r.excluded_at ? oosTime(r.excluded_at) : ''}${r.excluded_by ? ' by ' + sfEsc(r.excluded_by) : ''}</td>
+          <td><button onclick="oosExclude('${sfEsc(r.sku)}','${sfEsc(r.store_code)}',false)" style="${oosBtn}">Include</button></td></tr>`).join('')).join('') || '<tr><td colspan="4" style="color:var(--ink-3)">Nothing excluded</td></tr>'}</tbody></table>`;
+  } else if (_oos.view === 'rista') {
+    const st = _oos.rista?.stores || [];
+    html = `<div style="margin-bottom:10px"><b style="color:#DC2626">${st.reduce((s, x) => s + (x.out_count || 0), 0)}</b> items marked out of stock on Rista <span style="color:var(--ink-3)">· live, master-list items, all channels${_oos.rista?.checked_at ? ' · ' + oosTime(_oos.rista.checked_at) : ''}</span></div>
+      <table class="data-table" style="width:100%;font-size:13px"><thead><tr><th>Out</th><th>Outlet</th><th>Item</th><th>Channels</th></tr></thead><tbody>
+      ${st.map(s => {
+        const outs = s.items.filter(i => i.out);
+        if (s.error) return `<tr><td>${'–'}</td><td style="font-weight:600">${sfEsc(s.outlet_name)}</td><td colspan="2" style="color:var(--ink-3)">Not available on Rista stock status</td></tr>`;
+        if (!outs.length) return `<tr><td>${oosCount(0)}</td><td style="font-weight:600">${sfEsc(s.outlet_name)}</td><td colspan="2" style="color:#059669">All ${s.items.length} menu items in stock</td></tr>`;
+        return outs.map((i, k) => `<tr>${k === 0 ? `<td rowspan="${outs.length}">${oosCount(outs.length)}</td><td rowspan="${outs.length}" style="font-weight:600">${sfEsc(s.outlet_name)}</td>` : ''}
+          <td>${sfEsc(i.name)} <span style="color:var(--ink-3);font-size:11px">${sfEsc(i.category || '')} · ${sfEsc(i.sku)}</span></td>
+          <td>${Object.entries(i.channels).map(([ch, v]) => `<span style="display:inline-block;border-radius:4px;padding:1px 6px;margin:1px;font-size:11px;font-weight:700;background:${v === 'out' ? '#FEE2E2' : '#D1FAE5'};color:${v === 'out' ? '#DC2626' : '#059669'}">${sfEsc(ch)} ${v === 'out' ? 'OUT' : 'IN'}</span>`).join('')}</td></tr>`).join('');
+      }).join('')}</tbody></table>`;
+  } else {
+    const rup = v => (v < 0 ? '-' : '') + '₹' + Math.abs(Math.round(v)).toLocaleString('en-IN');
+    const audits = (_oos.za || []).map(a => ({ ...a, items: a.items.filter(i => i.variance !== 0) })).filter(a => a.items.length);
+    const outs = oosGroup(audits, a => a.store_code).map(([sc, as]) => ({ sc, code: as[0].outlet_code, n: as.length, v: as.reduce((s, a) => s + a.total_variance_value, 0) })).sort((a, b) => a.v - b.v);
+    const shown = _oos.zaOutlet ? audits.filter(a => a.store_code === _oos.zaOutlet) : audits;
+    const total = shown.reduce((s, a) => s + a.total_variance_value, 0);
+    const chip = (on, label, js) => `<button onclick="${js}" style="padding:4px 10px;border:1px solid ${on ? '#111' : '#d1d5db'};background:${on ? '#111' : '#fff'};color:${on ? '#fff' : '#111'};border-radius:14px;cursor:pointer;font-size:12px;margin:2px">${label}</button>`;
+    html = `<div style="margin-bottom:8px">${[7, 14, 30].map(d => chip(_oos.zaDays === d, d + ' days', `_oos.zaDays=${d};renderOosTrackerPage()`)).join('')}</div>
+      <div style="margin-bottom:8px"><b>${shown.length}</b> zero audits · variance value <b style="color:${total < 0 ? '#DC2626' : '#111'}">${rup(total)}</b> <span style="color:var(--ink-3)">· Rista audits with net amount 0 (stock counted to zero)</span></div>
+      <div style="margin-bottom:10px">${chip(!_oos.zaOutlet, 'All', `_oos.zaOutlet=null;oosDraw()`)}${outs.map(o => chip(_oos.zaOutlet === o.sc, `${sfEsc(o.code)} · ${o.n}`, `_oos.zaOutlet='${sfEsc(o.sc)}';oosDraw()`)).join('')}</div>
+      <table class="data-table" style="width:100%;font-size:13px"><thead><tr><th>Day</th><th>Outlet</th><th>Audit</th><th>Item</th><th>Qty</th><th>Variance</th><th>Value</th></tr></thead><tbody>
+      ${shown.map(a => a.items.map((i, k) => `<tr>${k === 0 ? `<td rowspan="${a.items.length}">${sfEsc(a.business_day)}</td><td rowspan="${a.items.length}" style="font-weight:600">${sfEsc(a.outlet_name)}</td>
+        <td rowspan="${a.items.length}" style="color:var(--ink-3)">${oosTime(a.audit_at)}<br>#${sfEsc(a.audit_no)}${a.status && a.status !== 'Final' ? ' · ' + sfEsc(a.status) : ''}<br><b style="color:${a.total_variance_value < 0 ? '#DC2626' : '#111'}">${rup(a.total_variance_value)}</b></td>` : ''}
+        <td>${sfEsc(i.name)}</td><td>${oosQty(i.qty, i.unit)}</td><td style="color:${i.variance < 0 ? '#DC2626' : '#111'}">${oosQty(i.variance, i.unit)}</td><td>${rup(i.value)}</td></tr>`).join('')).join('') || '<tr><td colspan="7" style="color:var(--ink-3)">No zero audits in this period</td></tr>'}</tbody></table>`;
+  }
+  const sub = ['rista', 'zero'].includes(_oos.view) ? '' : `<span style="color:var(--ink-3);font-size:13px">${last ? 'Updated ' + oosTime(last) + ' · every 15 min' : ''}</span>`;
+  body.innerHTML = `<div style="padding:20px;max-width:1300px"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:14px">${tabs} ${sub}</div><div style="overflow-x:auto">${html}</div></div>${_oos.sheet ? oosSheetHtml() : ''}`;
+}
+async function oosOpen(sku, sc) {
+  const r = oosRows().find(x => x.sku === sku && x.store_code === sc); if (!r) return;
+  _oos.sheet = { r, events: null }; oosDraw();
+  try { _oos.sheet.events = (await sfFetch(`/api/admin/oos/items/${encodeURIComponent(sku)}/events?days=30&store_code=${encodeURIComponent(sc)}`)).events || []; }
+  catch (e) { _oos.sheet = null; alert('Failed to load history: ' + e.message); }
+  oosDraw();
+}
+function oosSheetHtml() {
+  const { r, events } = _oos.sheet;
+  const ev = events == null ? '<div style="padding:12px">Loading…</div>' : !events.length ? '<div style="padding:12px;color:var(--ink-3)">No out-of-stock events in the last 30 days</div>' :
+    events.map(e => `<details style="border:1px solid #e5e7eb;border-radius:8px;padding:8px 10px;margin-bottom:6px"><summary style="cursor:pointer"><b>${oosTime(e.started_at)}</b> · <b style="color:${e.status === 'open' ? '#DC2626' : '#111'}">${oosDur(e.op_minutes)}${e.status === 'open' ? ' · ongoing' : e.status === 'excluded' ? ' · excluded' : ''}</b>
+      <div style="font-size:12px;color:var(--ink-3)">${e.status === 'excluded' ? 'Tracking stopped ' + oosTime(e.ended_at) : e.ended_at ? `Back ${oosTime(e.ended_at)} (qty ${oosQty(e.end_qty)})` : 'Still out'} · went out at ${oosQty(e.start_qty)}</div></summary>
+      <div style="font-size:12px;margin-top:6px"><div style="color:var(--ink-3)">Counted inside ${sfEsc(e.hours)}${e.default_hours ? ' (default hours)' : ''} only</div>
+      ${e.segments.length ? e.segments.map(s => `<div style="display:flex;justify-content:space-between"><span>${oosTime(s.from)} → ${oosTime(s.to).split(', ')[1]}</span><span>${oosDur(s.minutes)}</span></div>`).join('') : '<div>Outside operating hours → 0m</div>'}
+      <div style="display:flex;justify-content:space-between;font-weight:700;border-top:1px solid #e5e7eb;margin-top:4px;padding-top:4px"><span>Total</span><span>${oosDur(e.op_minutes)}</span></div></div></details>`).join('');
+  const total = events ? oosDur(events.reduce((s, e) => s + e.op_minutes, 0)) : '…';
+  return `<div onclick="if(event.target===this){_oos.sheet=null;oosDraw()}" style="position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px">
+    <div style="background:#fff;color:#111;border-radius:12px;max-width:560px;width:100%;max-height:90vh;overflow:auto;padding:18px">
+      <div style="display:flex;justify-content:space-between;align-items:start"><div><div style="font-size:17px;font-weight:700">${sfEsc(r.name)}</div><div style="color:#6b7280;font-size:12px">${sfEsc(r.outlet_name)} · SKU ${sfEsc(r.sku)}</div></div>
+        <button onclick="_oos.sheet=null;oosDraw()" style="${oosBtn}">✕</button></div>
+      <div style="display:flex;gap:10px;margin:12px 0">${[['Now', oosQty(r.qty, r.unit), r.status === 'out'], ['Threshold', oosQty(r.threshold, r.unit)], ['Out (30d)', total]].map(([l, v, red]) => `<div style="flex:1;background:#f3f4f6;border-radius:8px;padding:8px"><div style="font-size:11px;color:#6b7280">${l}</div><div style="font-weight:700;color:${red ? '#DC2626' : '#111'}">${v}</div></div>`).join('')}</div>
+      ${ev}
+      ${r.status !== 'excluded' ? `<button onclick="oosExclude('${sfEsc(r.sku)}','${sfEsc(r.store_code)}',true,'Stop tracking ${sfEsc(r.name).replace(/'/g, '')} at ${sfEsc(r.outlet_name).replace(/'/g, '')}?')" style="${oosRed};margin-top:8px">Exclude at ${sfEsc(r.outlet_name)}</button>` : ''}
+    </div></div>`;
+}
+async function oosExclude(sku, sc, excluded, ask) {
+  if (ask && !confirm(ask)) return;
+  try { await sfFetch('/api/admin/oos/exclude', { method: 'POST', body: JSON.stringify({ sku, store_code: sc, excluded }) }); _oos.sheet = null; renderOosTrackerPage(); }
+  catch (e) { alert('Failed to update: ' + e.message); }
 }
 
 async function renderChecklistEditorPage() {
