@@ -8369,8 +8369,7 @@ function renderBriefResult(data) {
     { id: 'avl', icon: '📶', title: `Availability below ${th}%`, n: outlets.size + (avErr ? 1 : 0), cards: [
       card('📶', `Availability below ${th}% <span style="display:inline-block;margin-left:8px;padding:3px 10px;border-radius:12px;background:var(--blue);color:#fff;font-size:13px;font-weight:700;vertical-align:middle">📅 ${availLbl}</span>`, 'Swiggy & Zomato online % · checked against power-off reports and the Rista log', outlets.size + (avErr ? 1 : 0), avBody, true)] },
     { id: 'shr', icon: '🗑️', title: 'Shrinkage', n: null, cards: [
-      `<div class="db2-card good wide" id="db2Shrink"><div class="db2-card-h"><span class="db2-ic">🗑️</span><div><div class="db2-card-t">Shrinkage (jars included)</div><div class="db2-sub">${fmtDay(m.date_to)}</div></div></div><div class="db2-loading">Loading…</div></div>`,
-      `<div class="db2-card good wide" id="db2ShrinkApp"><div class="db2-card-h"><span class="db2-ic">📷</span><div><div class="db2-card-t">Shrinkage log from the app (with photos)</div><div class="db2-sub">${fmtDay(m.date_to)}</div></div></div><div class="db2-loading">Loading…</div></div>`] },
+      `<div class="db2-card good wide" id="db2Shrink"><div class="db2-card-h"><span class="db2-ic">📷</span><div><div class="db2-card-t">Shrinkage: app vs Rista (jars included)</div><div class="db2-sub">${fmtDay(m.date_to)}</div></div></div><div class="db2-loading">Loading…</div></div>`] },
   ];
   const chip = g => `<a href="#" onclick="event.preventDefault();document.getElementById('db2sec-${g.id}').scrollIntoView({behavior:'smooth',block:'start'})" class="db2-chip ${g.n ? 'bad' : g.n === 0 ? 'good' : ''}" ${g.id === 'shr' ? 'id="db2ShrinkChip"' : ''}>${g.icon} ${g.title}<b>${g.n == null ? '…' : g.n ? g.n : '✓'}</b></a>`;
   body.innerHTML = `
@@ -8379,16 +8378,6 @@ function renderBriefResult(data) {
       ${g.cards.length > 1 ? `<div class="db2-sec-h">${g.icon} ${g.title}</div>` : ''}
       <div class="db2-grid2">${g.cards.join('')}</div></section>`).join('')}`;
   briefLoadShrinkage(m.date_to);
-  briefLoadShrinkageApp(m.date_to);
-}
-
-// Rista shrinkage entries -> one fold per outlet (total, item count); tap to see its items.
-function _shrOutletFolds(entries) {
-  const byOutlet = {};  // an outlet can have more than one store (RR) -> one row each outlet
-  entries.forEach(x => { (byOutlet[x.outlet] = byOutlet[x.outlet] || { outlet: x.outlet, items: [] }).items.push(...x.items); });
-  const per = Object.values(byOutlet).map(e => ({ e, amt: e.items.reduce((s, i) => s + (i.amount || 0), 0) })).sort((a, b) => b.amt - a.amt);
-  return `<div class="db2-list">${per.map(({ e, amt }) => `<details class="db2-fold"><summary class="db2-row"><span class="db2-dot red"></span><b>${escHtml(e.outlet)}</b><span class="db2-sub">${e.items.length} item${e.items.length === 1 ? '' : 's'} · tap to see</span><span class="sp"></span><span class="db2-tag">₹${Math.round(amt).toLocaleString('en-IN')}</span></summary>
-    ${e.items.map(i => `<div class="db2-row db2-subrow"><span class="db2-sub">${/jar/i.test(i.name || '') ? '🫙 ' : ''}${escHtml(i.name)} · ${i.qty} ${escHtml(i.unit || '')}${i.reason ? ' · ' + escHtml(i.reason) : ''}</span><span class="sp"></span><span class="db2-tag">₹${Math.round(i.amount)}</span></div>`).join('')}</details>`).join('')}</div>`;
 }
 
 const _SHR_REASON = { damaged: 'Crushed / broken / spoiled', crushed: 'Crushed', spilled_leaked: 'Spilled / leaked', mould_spoiled: 'Spoiled',
@@ -8399,123 +8388,159 @@ const _SHR_FLAG = { over_stock: 'More than Rista stock', repeat_item: 'Same item
 const _SHR_AI = { ok: ['✅', 'Photo looks right', 'green'], check: ['⚠️', 'Check photo', 'amber'], mismatch: ['❌', "Photo doesn't match", 'red'],
   unavailable: ['➖', 'AI check unavailable', 'amber'], pending: ['⏳', 'AI checking', 'amber'] };
 
-// AODAPP shrinkage entries (staff-logged with photos, jars included) for one day, by outlet.
-// All app entries so far (the log keeps 60 days max); the date filter works on these.
-let _shrAppRows = null;
-async function briefLoadShrinkageApp() {
-  let d;
-  try {
-    d = await fetch(`${API}/api/admin/shrinkage/log?days=60`, { headers: { Authorization: `Bearer ${_lsToken}` } }).then(r => r.ok ? r.json() : null);
-  } catch { d = null; }
-  const box = document.getElementById('db2ShrinkApp');
-  if (!box) return;
-  if (!d) {
-    box.innerHTML = `<div class="db2-card-h"><span class="db2-ic">📷</span><div><div class="db2-card-t">Shrinkage log from the app (with photos)</div></div></div><div class="db2-err">Couldn't load the app's shrinkage log</div>`;
-    return;
-  }
-  _shrAppRows = (d.entries || []).filter(e => !e.test && e.status !== 'test');
-  const dates = _shrAppRows.map(e => e.date).filter(Boolean).sort();
-  const first = dates[0] || '', last = dates[dates.length - 1] || '';
-  const inp = 'style="padding:4px 8px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:12px;background:var(--bg);color:var(--ink)"';
-  box.innerHTML = `<div class="db2-card-h"><span class="db2-ic">📷</span><div><div class="db2-card-t">Shrinkage log from the app (with photos)</div><div class="db2-sub" id="shrAppSub"></div></div>
-      <span class="sp"></span><span class="db2-count" id="shrAppCount"></span></div>
-    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 8px">
-      <span class="db2-sub">From</span><input type="date" id="shrAppFrom" value="${first}" min="${first}" max="${last}" ${inp} onchange="_shrAppRender()">
-      <span class="db2-sub">to</span><input type="date" id="shrAppTo" value="${last}" min="${first}" max="${last}" ${inp} onchange="_shrAppRender()">
-      <a href="#" class="db2-tag" onclick="event.preventDefault();document.getElementById('shrAppFrom').value='${first}';document.getElementById('shrAppTo').value='${last}';_shrAppRender()">All dates</a>
-      <select id="shrAppOutlet" ${inp} onchange="_shrAppRender()"><option value="">All outlets</option>${[...new Set(_shrAppRows.map(e => e.outlet_code).filter(Boolean))].sort().map(o => `<option value="${escHtml(o)}">${escHtml(o)}</option>`).join('')}</select>
-      <label class="db2-sub" style="display:flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" id="shrAppFlagged" onchange="_shrAppRender()"> Flagged only</label>
-    </div>
-    <div id="shrAppList"></div>`;
-  _shrAppRender();
-}
+// One shrinkage table: a row per outlet, an App column (staff-logged with photos) and a Rista column.
+// Each column fills in on its own as its data arrives. Same date range + outlet filter for both.
+let _shrAppRows = null;      // app log entries (60 days max); null = loading, false = failed
+const _shrRista = {};        // day -> { entries, failed } | null (failed) | 'loading'
+let _shrBriefDay = '';
+const _SHR_RISTA_MAX_DAYS = 31;
 
-function _shrAppRender() {
-  const box = document.getElementById('db2ShrinkApp');
-  if (!box || !_shrAppRows) return;
-  const from = document.getElementById('shrAppFrom').value || '0000', to = document.getElementById('shrAppTo').value || '9999';
-  const onlyFlagged = document.getElementById('shrAppFlagged').checked;
-  const outlet = document.getElementById('shrAppOutlet').value;
-  const rows = _shrAppRows.filter(e => (e.date || '') >= from && (e.date || '') <= to && (!onlyFlagged || e.is_flagged) && (!outlet || e.outlet_code === outlet));
-  const total = rows.reduce((s, e) => s + (e.value || 0), 0);
-  const flagged = rows.filter(e => e.is_flagged).length;
-  document.getElementById('shrAppSub').textContent = `${rows.length} entr${rows.length === 1 ? 'y' : 'ies'}${total ? ' · ₹' + Math.round(total).toLocaleString('en-IN') : ''}${flagged ? ' · ' + flagged + ' flagged' : ''}`;
-  const cnt = document.getElementById('shrAppCount');
-  cnt.className = 'db2-count ' + (flagged ? 'bad' : 'good');
-  cnt.textContent = rows.length || '✓';
-  box.className = `db2-card wide ${flagged ? 'bad' : 'good'}`;
-  let inner;
-  if (!rows.length) inner = '<div class="db2-ok">✓ No shrinkage logged in the app for these dates</div>';
-  else {
-    const fmtD = s => new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
-    const thumb = p => { const m = String(p.url || p.file_id || '').match(/[?&]id=([\w-]+)/); const id = p.file_id || (m && m[1]);
-      return id ? `<a href="https://drive.google.com/file/d/${id}/view" target="_blank" rel="noopener"><img src="https://drive.google.com/thumbnail?id=${id}&sz=w300" loading="lazy" alt="photo" style="width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--border)"></a>` : ''; };
-    const entryHtml = e => {
-      const t = String(e.created_at || '').slice(11, 16);
-      const rista = e.status === 'posted' ? `<span class="db2-tag">Rista #${escHtml(e.rista_number || '')}</span>`
-        : e.status === 'post_failed' ? `<span class="db2-tag" style="color:var(--red)" title="${escHtml(e.post_error || '')}">Not in Rista: failed</span>`
-        : `<span class="db2-tag">${escHtml(e.status || '')}</span>`;
-      const lines = (e.lines || []).map(l => {
-        const ai = l.ai || {}; const [ic, lbl, col] = _SHR_AI[ai.verdict] || _SHR_AI.pending;
-        const flags = (l.flags || []).map(f => `<span class="db2-tag" style="color:var(--red)">${escHtml(_SHR_FLAG[f] || f)}</span>`).join(' ');
-        const exp = ai.expiry && ai.expiry.expiry_date ? ` · lid ${ai.lid_number} (expired ${escHtml(ai.expiry.expiry_date)})` : '';
-        return `<div class="db2-row db2-subrow" style="align-items:flex-start;gap:12px">
-          <div style="display:flex;gap:6px;flex:none">${(l.photos || []).map(thumb).join('')}</div>
-          <div style="flex:1;min-width:0">
-            <div><b>${escHtml(l.name)}</b> · ${l.qty} ${escHtml(l.unit || '')} · ${escHtml(_SHR_REASON[l.reason] || l.reason || '')}
-              <span class="db2-sub">(stock then ${l.stock_at_submit ?? '–'})</span></div>
-            <div class="db2-sub" style="margin-top:3px"><span class="db2-dot ${col}" style="display:inline-block"></span> ${ic} ${lbl}${ai.summary ? ': ' + escHtml(ai.summary) : ''}${ai.count_note ? ' · ' + escHtml(ai.count_note) : ''}${exp}</div>
-            ${flags ? `<div style="margin-top:4px">${flags}</div>` : ''}
-          </div>
-          <span class="db2-tag">₹${Math.round((l.qty || 0) * (l.unit_cost || 0)).toLocaleString('en-IN')}</span></div>`;
-      }).join('');
-      return `<div class="db2-row db2-subrow"><span class="db2-sub"><b>${t}</b> · ${escHtml(e.employee_name || e.employee_id || '')} · entry ${escHtml(e.id || '')}${e.note ? ' · “' + escHtml(e.note) + '”' : ''}</span><span class="sp"></span>${rista}</div>${lines}`;
-    };
-    // Newest date first; under each date one fold per outlet (highest value first).
-    const byDate = {};
-    rows.forEach(e => (byDate[e.date || '?'] = byDate[e.date || '?'] || []).push(e));
-    inner = Object.keys(byDate).sort().reverse().map(dt => {
-      const ds = byDate[dt], dAmt = ds.reduce((s, e) => s + (e.value || 0), 0), dFl = ds.filter(e => e.is_flagged).length;
-      const byOutlet = {};
-      ds.forEach(e => (byOutlet[e.outlet_code || '?'] = byOutlet[e.outlet_code || '?'] || []).push(e));
-      const per = Object.entries(byOutlet).map(([o, es]) => ({ o, es, amt: es.reduce((s, e) => s + (e.value || 0), 0), fl: es.filter(e => e.is_flagged).length }))
-        .sort((a, b) => b.amt - a.amt);
-      return `<div class="db2-row" style="margin-top:10px;border-bottom:2px solid var(--border)"><b>${dt === '?' ? 'No date' : fmtD(dt)}</b><span class="db2-sub">${ds.length} entr${ds.length === 1 ? 'y' : 'ies'}${dFl ? ' · ' + dFl + ' flagged' : ''}</span><span class="sp"></span><b>₹${Math.round(dAmt).toLocaleString('en-IN')}</b></div>
-        <div class="db2-list">${per.map(({ o, es, amt, fl }) => { const n = es.reduce((k, e) => k + (e.lines || []).length, 0);
-          return `<details class="db2-fold"><summary class="db2-row"><span class="db2-dot ${fl ? 'red' : 'green'}"></span><b>${escHtml(o)}</b><span class="db2-sub">${es.length} entr${es.length === 1 ? 'y' : 'ies'} · ${n} item${n === 1 ? '' : 's'}${fl ? ' · ' + fl + ' flagged' : ''} · tap to see</span><span class="sp"></span><span class="db2-tag">₹${Math.round(amt).toLocaleString('en-IN')}</span></summary>
-          ${es.map(entryHtml).join('')}</details>`; }).join('')}</div>`;
-    }).join('');
-  }
-  document.getElementById('shrAppList').innerHTML = inner;
-}
-
-async function briefLoadShrinkage(day) {
-  const el = document.getElementById('db2Shrink');
-  if (!el) return;
-  let d;
-  try {
-    d = await fetch(`${API}/api/ops/shrinkage?date=${day}`, { headers: { Authorization: `Bearer ${_lsToken}` } }).then(r => r.json());
-  } catch { d = null; }
+function briefLoadShrinkage(day) {
+  _shrBriefDay = day;
   const box = document.getElementById('db2Shrink');
   if (!box) return;
-  // Jars and not-jars together (Sushant, 7 Dec). Older backends send no jar_entries.
-  const all = d && d.entries ? [...d.entries, ...(d.jar_entries || [])] : null;
-  const tot = d ? (d.total || 0) + (d.jar_total || 0) : 0;
-  const nItems = all ? all.reduce((n, e) => n + e.items.length, 0) : 0;
-  const head = `<div class="db2-card-h"><span class="db2-ic">🗑️</span><div><div class="db2-card-t">Shrinkage (jars included)</div><div class="db2-sub">${new Date(day + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}${tot ? ' · ₹' + Math.round(tot).toLocaleString('en-IN') : ''}</div></div>
-    <span class="sp"></span><span class="db2-count ${nItems ? 'bad' : 'good'}">${nItems || '✓'}</span></div>`;
-  let inner;
-  if (!all) inner = '<div class="db2-err">Couldn\'t load shrinkage</div>';
-  else if (!all.length) inner = '<div class="db2-ok">✓ No shrinkage</div>';
-  else inner = _shrOutletFolds(all);
-  if (d && d.failed && d.failed.length) inner += `<div class="db2-sub">Couldn't read: ${d.failed.join(', ')}</div>`;
-  box.className = `db2-card wide ${nItems ? 'bad' : 'good'}`;
-  const chipEl = document.getElementById('db2ShrinkChip');
-  if (chipEl && all) {
-    chipEl.className = 'db2-chip ' + (all.length ? 'bad' : 'good');
-    chipEl.querySelector('b').textContent = all.length ? '₹' + Math.round(tot).toLocaleString('en-IN') : '✓';
+  const inp = 'style="padding:4px 8px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:12px;background:var(--bg);color:var(--ink)"';
+  box.innerHTML = `<div class="db2-card-h"><span class="db2-ic">🗑️</span><div><div class="db2-card-t">Shrinkage: app vs Rista (jars included)</div><div class="db2-sub" id="shrSub"></div></div>
+      <span class="sp"></span><span class="db2-count" id="shrCount"></span></div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 8px">
+      <span class="db2-sub">From</span><input type="date" id="shrFrom" value="${day}" max="${day}" ${inp} onchange="_shrRender()">
+      <span class="db2-sub">to</span><input type="date" id="shrTo" value="${day}" max="${day}" ${inp} onchange="_shrRender()">
+      <a href="#" class="db2-tag" onclick="event.preventDefault();document.getElementById('shrFrom').value=document.getElementById('shrTo').value='${day}';_shrRender()">Brief day</a>
+      <select id="shrOutlet" ${inp} onchange="_shrRender()"><option value="">All outlets</option></select>
+      <label class="db2-sub" style="display:flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" id="shrFlagged" onchange="_shrRender()"> Flagged in app only</label>
+    </div>
+    <div id="shrList"></div>`;
+  _shrRender();
+  fetch(`${API}/api/admin/shrinkage/log?days=60`, { headers: { Authorization: `Bearer ${_lsToken}` } })
+    .then(r => r.ok ? r.json() : null).catch(() => null)
+    .then(d => { _shrAppRows = d ? (d.entries || []).filter(e => !e.test && e.status !== 'test') : false; _shrRender(); });
+}
+
+function _shrDays(from, to) {
+  const out = [];
+  for (let t = new Date(from + 'T00:00:00'); out.length <= _SHR_RISTA_MAX_DAYS; t.setDate(t.getDate() + 1)) {
+    const s = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+    if (s > to) break;
+    out.push(s);
   }
-  box.innerHTML = head + inner;
+  return out;
+}
+
+function _shrLoadRista(day) {
+  _shrRista[day] = 'loading';
+  fetch(`${API}/api/ops/shrinkage?date=${day}`, { headers: { Authorization: `Bearer ${_lsToken}` } })
+    .then(r => r.json()).catch(() => null)
+    .then(d => {
+      // Jars and not-jars together (Sushant, 7 Dec). Older backends send no jar_entries.
+      _shrRista[day] = d && d.entries ? { entries: [...d.entries, ...(d.jar_entries || [])].map(e => ({ ...e, date: day })), failed: d.failed || [] } : null;
+      _shrRender();
+    });
+}
+
+function _shrRender() {
+  const box = document.getElementById('db2Shrink');
+  if (!box || !document.getElementById('shrList')) return;
+  const day = _shrBriefDay;
+  let from = document.getElementById('shrFrom').value || day, to = document.getElementById('shrTo').value || day;
+  if (from > to) [from, to] = [to, from];
+  const outlet = document.getElementById('shrOutlet').value;
+  const onlyFlagged = document.getElementById('shrFlagged').checked;
+  const key = o => String(o || '?').trim().toUpperCase();
+
+  // Rista: one call per day in range (cached), capped
+  const days = _shrDays(from, to);
+  const tooLong = days.length > _SHR_RISTA_MAX_DAYS;
+  const rDays = tooLong ? [] : days;
+  rDays.forEach(dy => { if (!(dy in _shrRista)) _shrLoadRista(dy); });
+  const rLoading = rDays.some(dy => _shrRista[dy] === 'loading');
+  const rFailedDays = rDays.filter(dy => _shrRista[dy] === null);
+  const rFailedOutlets = [...new Set(rDays.flatMap(dy => (_shrRista[dy] && _shrRista[dy].failed) || []))];
+  const rEntries = rDays.flatMap(dy => (_shrRista[dy] && _shrRista[dy] !== 'loading' && _shrRista[dy].entries) || []);
+
+  const aLoading = _shrAppRows === null, aFailed = _shrAppRows === false;
+  const aEntries = (_shrAppRows || []).filter(e => (e.date || '') >= from && (e.date || '') <= to && (!onlyFlagged || e.is_flagged));
+
+  // Outlet dropdown: every outlet seen in either source
+  const sel = document.getElementById('shrOutlet');
+  const all = [...new Set([...(_shrAppRows || []).map(e => key(e.outlet_code)), ...rEntries.map(e => key(e.outlet))])].filter(o => o !== '?').sort();
+  const have = [...sel.options].map(o => o.value).slice(1);
+  if (all.join() !== have.join()) sel.innerHTML = '<option value="">All outlets</option>' + all.map(o => `<option value="${escHtml(o)}"${o === outlet ? ' selected' : ''}>${escHtml(o)}</option>`).join('');
+
+  const rows = {};
+  const row = o => (rows[o] = rows[o] || { o, app: [], rista: [] });
+  aEntries.forEach(e => { const o = key(e.outlet_code); if (!outlet || o === outlet) row(o).app.push(e); });
+  rEntries.forEach(e => { const o = key(e.outlet); if (!outlet || o === outlet) row(o).rista.push(e); });
+  const list = Object.values(rows).map(r => ({ ...r,
+    aAmt: r.app.reduce((s, e) => s + (e.value || 0), 0),
+    aFl: r.app.filter(e => e.is_flagged).length,
+    aN: r.app.reduce((k, e) => k + (e.lines || []).length, 0),
+    rItems: r.rista.flatMap(e => e.items.map(i => ({ ...i, date: e.date }))) }))
+    .map(r => ({ ...r, rAmt: r.rItems.reduce((s, i) => s + (i.amount || 0), 0) }))
+    .sort((a, b) => (b.aAmt + b.rAmt) - (a.aAmt + a.rAmt));
+
+  const rup = n => '₹' + Math.round(n).toLocaleString('en-IN');
+  const aTot = list.reduce((s, r) => s + r.aAmt, 0), rTot = list.reduce((s, r) => s + r.rAmt, 0);
+  const aFlTot = list.reduce((s, r) => s + r.aFl, 0);
+  const fmtD = s => new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  document.getElementById('shrSub').textContent = (from === to ? fmtD(from) : fmtD(from) + ' – ' + fmtD(to))
+    + ` · App ${aLoading ? '…' : aFailed ? '✗' : rup(aTot)} · Rista ${tooLong ? '–' : rLoading ? '…' : rup(rTot)}${aFlTot ? ' · ' + aFlTot + ' flagged' : ''}`;
+  const cnt = document.getElementById('shrCount');
+  cnt.className = 'db2-count ' + (aFlTot ? 'bad' : 'good');
+  cnt.textContent = list.length || '✓';
+  box.className = `db2-card wide ${aFlTot || list.length ? 'bad' : 'good'}`;
+  const chipEl = document.getElementById('db2ShrinkChip');
+  if (chipEl && !rLoading && !aLoading) {
+    chipEl.className = 'db2-chip ' + (list.length ? 'bad' : 'good');
+    chipEl.querySelector('b').textContent = list.length ? rup(Math.max(aTot, rTot)) : '✓';
+  }
+
+  const appEntryHtml = e => {
+    const t = String(e.created_at || '').slice(11, 16);
+    const rista = e.status === 'posted' ? `<span class="db2-tag">Rista #${escHtml(e.rista_number || '')}</span>`
+      : e.status === 'post_failed' ? `<span class="db2-tag" style="color:var(--red)" title="${escHtml(e.post_error || '')}">Not in Rista: failed</span>`
+      : `<span class="db2-tag">${escHtml(e.status || '')}</span>`;
+    const thumb = p => { const m = String(p.url || p.file_id || '').match(/[?&]id=([\w-]+)/); const id = p.file_id || (m && m[1]);
+      return id ? `<a href="https://drive.google.com/file/d/${id}/view" target="_blank" rel="noopener"><img src="https://drive.google.com/thumbnail?id=${id}&sz=w300" loading="lazy" alt="photo" style="width:60px;height:60px;object-fit:cover;border-radius:8px;border:1px solid var(--border)"></a>` : ''; };
+    const lines = (e.lines || []).map(l => {
+      const ai = l.ai || {}; const [ic, lbl, col] = _SHR_AI[ai.verdict] || _SHR_AI.pending;
+      const flags = (l.flags || []).map(f => `<span class="db2-tag" style="color:var(--red)">${escHtml(_SHR_FLAG[f] || f)}</span>`).join(' ');
+      const exp = ai.expiry && ai.expiry.expiry_date ? ` · lid ${ai.lid_number} (expired ${escHtml(ai.expiry.expiry_date)})` : '';
+      return `<div class="db2-row db2-subrow" style="align-items:flex-start;gap:10px">
+        <div style="display:flex;gap:4px;flex:none">${(l.photos || []).map(thumb).join('')}</div>
+        <div style="flex:1;min-width:0">
+          <div><b>${escHtml(l.name)}</b> · ${l.qty} ${escHtml(l.unit || '')} · ${escHtml(_SHR_REASON[l.reason] || l.reason || '')}
+            <span class="db2-sub">(stock then ${l.stock_at_submit ?? '–'})</span></div>
+          <div class="db2-sub" style="margin-top:3px"><span class="db2-dot ${col}" style="display:inline-block"></span> ${ic} ${lbl}${ai.summary ? ': ' + escHtml(ai.summary) : ''}${ai.count_note ? ' · ' + escHtml(ai.count_note) : ''}${exp}</div>
+          ${flags ? `<div style="margin-top:4px">${flags}</div>` : ''}
+        </div>
+        <span class="db2-tag">₹${Math.round((l.qty || 0) * (l.unit_cost || 0)).toLocaleString('en-IN')}</span></div>`;
+    }).join('');
+    return `<div class="db2-row db2-subrow"><span class="db2-sub"><b>${e.date !== to || from !== to ? fmtD(e.date) + ' ' : ''}${t}</b> · ${escHtml(e.employee_name || e.employee_id || '')} · entry ${escHtml(e.id || '')}${e.note ? ' · “' + escHtml(e.note) + '”' : ''}</span><span class="sp"></span>${rista}</div>${lines}`;
+  };
+  const ristaItemHtml = i => `<div class="db2-row db2-subrow"><span class="db2-sub">${from !== to ? fmtD(i.date) + ' · ' : ''}${/jar/i.test(i.name || '') ? '🫙 ' : ''}${escHtml(i.name)} · ${i.qty} ${escHtml(i.unit || '')}${i.reason ? ' · ' + escHtml(i.reason) : ''}</span><span class="sp"></span><span class="db2-tag">₹${Math.round(i.amount)}</span></div>`;
+
+  const cell = (loading, failed, amt, txt) => loading ? '<span class="db2-sub">loading…</span>'
+    : failed ? '<span class="db2-sub" style="color:var(--red)">couldn\'t load</span>'
+    : amt || txt ? `<b>${rup(amt)}</b> <span class="db2-sub">${txt}</span>` : '<span class="db2-sub">—</span>';
+  const grid = 'display:grid;grid-template-columns:minmax(90px,1fr) 1.3fr 1.3fr;gap:10px;align-items:center;width:100%';
+  const rFail = rFailedDays.length > 0;
+  let inner = `<div style="${grid};padding:6px 8px;border-bottom:2px solid var(--border)" class="db2-sub"><b>Outlet</b><b>📷 App</b><b>🗑️ Rista</b></div>`;
+  if (!list.length) inner += (aLoading || rLoading) ? '<div class="db2-loading">Loading…</div>' : '<div class="db2-ok">✓ No shrinkage for these dates</div>';
+  else inner += `<div class="db2-list">${list.map(r => {
+    const aTxt = r.app.length ? `${r.app.length} entr${r.app.length === 1 ? 'y' : 'ies'} · ${r.aN} item${r.aN === 1 ? '' : 's'}${r.aFl ? ` · <span style="color:var(--red)">${r.aFl} flagged</span>` : ''}` : '';
+    const rTxt = r.rItems.length ? `${r.rItems.length} item${r.rItems.length === 1 ? '' : 's'}` : '';
+    return `<details class="db2-fold"><summary class="db2-row"><div style="${grid}">
+        <span><span class="db2-dot ${r.aFl ? 'red' : 'green'}" style="display:inline-block"></span> <b>${escHtml(r.o)}</b></span>
+        <span>${cell(aLoading, aFailed, r.aAmt, aTxt)}</span>
+        <span>${tooLong ? '<span class="db2-sub">range too long</span>' : cell(rLoading && !r.rItems.length, rFail && !r.rItems.length, r.rAmt, rTxt)}</span></div></summary>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:6px 0">
+        <div><div class="db2-sub"><b>📷 App</b></div>${r.app.map(appEntryHtml).join('') || '<div class="db2-sub">Nothing logged in the app</div>'}</div>
+        <div><div class="db2-sub"><b>🗑️ Rista</b></div>${r.rItems.map(ristaItemHtml).join('') || '<div class="db2-sub">Nothing in Rista</div>'}</div>
+      </div></details>`; }).join('')}</div>`;
+  if (tooLong) inner += `<div class="db2-sub">Rista column shows up to ${_SHR_RISTA_MAX_DAYS} days; pick a shorter range.</div>`;
+  if (rFail) inner += `<div class="db2-sub" style="color:var(--red)">Rista couldn't load for ${rFailedDays.map(fmtD).join(', ')}</div>`;
+  if (rFailedOutlets.length) inner += `<div class="db2-sub">Rista couldn't read: ${rFailedOutlets.map(escHtml).join(', ')}</div>`;
+  document.getElementById('shrList').innerHTML = inner;
 }
 
 /* ── BRIEF CHATBOT ── */
