@@ -8423,6 +8423,7 @@ async function briefLoadShrinkageApp() {
       <span class="db2-sub">From</span><input type="date" id="shrAppFrom" value="${first}" min="${first}" max="${last}" ${inp} onchange="_shrAppRender()">
       <span class="db2-sub">to</span><input type="date" id="shrAppTo" value="${last}" min="${first}" max="${last}" ${inp} onchange="_shrAppRender()">
       <a href="#" class="db2-tag" onclick="event.preventDefault();document.getElementById('shrAppFrom').value='${first}';document.getElementById('shrAppTo').value='${last}';_shrAppRender()">All dates</a>
+      <select id="shrAppOutlet" ${inp} onchange="_shrAppRender()"><option value="">All outlets</option>${[...new Set(_shrAppRows.map(e => e.outlet_code).filter(Boolean))].sort().map(o => `<option value="${escHtml(o)}">${escHtml(o)}</option>`).join('')}</select>
       <label class="db2-sub" style="display:flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" id="shrAppFlagged" onchange="_shrAppRender()"> Flagged only</label>
     </div>
     <div id="shrAppList"></div>`;
@@ -8434,7 +8435,8 @@ function _shrAppRender() {
   if (!box || !_shrAppRows) return;
   const from = document.getElementById('shrAppFrom').value || '0000', to = document.getElementById('shrAppTo').value || '9999';
   const onlyFlagged = document.getElementById('shrAppFlagged').checked;
-  const rows = _shrAppRows.filter(e => (e.date || '') >= from && (e.date || '') <= to && (!onlyFlagged || e.is_flagged));
+  const outlet = document.getElementById('shrAppOutlet').value;
+  const rows = _shrAppRows.filter(e => (e.date || '') >= from && (e.date || '') <= to && (!onlyFlagged || e.is_flagged) && (!outlet || e.outlet_code === outlet));
   const total = rows.reduce((s, e) => s + (e.value || 0), 0);
   const flagged = rows.filter(e => e.is_flagged).length;
   document.getElementById('shrAppSub').textContent = `${rows.length} entr${rows.length === 1 ? 'y' : 'ies'}${total ? ' · ₹' + Math.round(total).toLocaleString('en-IN') : ''}${flagged ? ' · ' + flagged + ' flagged' : ''}`;
