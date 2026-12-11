@@ -19348,7 +19348,10 @@ function oosDraw() {
         <td>${sfEsc(i.name)}</td><td>${oosQty(i.qty, i.unit)}</td><td style="color:${i.variance < 0 ? '#DC2626' : '#111'}">${oosQty(i.variance, i.unit)}</td><td>${rup(i.value)}</td></tr>`).join('')).join('') || '<tr><td colspan="7" style="color:var(--ink-3)">No zero audits in this period</td></tr>'}</tbody></table>`;
   }
   const sub = ['rista', 'zero'].includes(_oos.view) ? '' : `<span style="color:var(--ink-3);font-size:13px">${last ? 'Updated ' + oosTime(last) + ' · every 15 min' : ''}</span>`;
-  body.innerHTML = `<div style="padding:20px;max-width:1300px"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:14px">${tabs} ${sub}</div><div style="overflow-x:auto">${html}</div></div>${_oos.sheet ? oosSheetHtml() : ''}`;
+  const master = ['rista', 'zero'].includes(_oos.view) ? '' : `<span style="margin-left:auto;display:flex;gap:6px">
+    <button onclick="oosExportMaster()" style="${oosBtn}" title="Items + sold-out thresholds being tracked">⬇ Export master list</button>
+    <label style="${oosBtn}" title="Rista 'Item Stock Settings Multiple Branch' export, or an edited master list">⬆ Import CSV<input type="file" accept=".csv,text/csv" onchange="oosImportMaster(this)" style="display:none"></label></span>`;
+  body.innerHTML = `<div style="padding:20px;max-width:1300px"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:14px">${tabs} ${sub}${master}</div><div style="overflow-x:auto">${html}</div></div>${_oos.sheet ? oosSheetHtml() : ''}`;
 }
 async function oosOpen(sku, sc) {
   const r = oosRows().find(x => x.sku === sku && x.store_code === sc); if (!r) return;
@@ -19374,6 +19377,29 @@ function oosSheetHtml() {
       ${ev}
       ${r.status !== 'excluded' ? `<button onclick="oosExclude('${sfEsc(r.sku)}','${sfEsc(r.store_code)}',true,'Stop tracking ${sfEsc(r.name).replace(/'/g, '')} at ${sfEsc(r.outlet_name).replace(/'/g, '')}?')" style="${oosRed};margin-top:8px">Exclude at ${sfEsc(r.outlet_name)}</button>` : ''}
     </div></div>`;
+}
+async function oosExportMaster() {
+  try {
+    const r = await fetch(`${API}/api/admin/oos/master.csv`, { headers: { 'Authorization': `Bearer ${_lsToken}` } });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.status);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = 'oos_master_list.csv'; a.click();
+  } catch (e) { alert('Export failed: ' + e.message); }
+}
+async function oosImportMaster(inp) {
+  const f = inp.files[0]; inp.value = ''; if (!f) return;
+  try {
+    const text = await f.text();
+    const d = await sfFetch('/api/admin/oos/import', { method: 'POST', body: JSON.stringify({ csv: text, dry_run: true }) });
+    const ln = (l, fn) => l.slice(0, 15).map(fn).join('\n') + (l.length > 15 ? `\n  …+${l.length - 15} more` : '');
+    const msg = `${d.total} item × outlet rows in file.\n\n` +
+      `ADDED ${d.added.length}${d.added.length ? '\n' + ln(d.added, x => `  + ${x.name} (${x.sku}) @ ${x.store_code} · ${x.threshold}`) : ''}\n\n` +
+      `THRESHOLD CHANGED ${d.changed.length}${d.changed.length ? '\n' + ln(d.changed, x => `  ~ ${x.name} @ ${x.store_code}: ${x.from} → ${x.to}`) : ''}\n\n` +
+      `REMOVED (stop tracking) ${d.removed.length}${d.removed.length ? '\n' + ln(d.removed, x => `  − ${x.name} (${x.sku}) @ ${x.store_code}`) : ''}\n\nApply this import?`;
+    if (!confirm(msg)) return;
+    await sfFetch('/api/admin/oos/import', { method: 'POST', body: JSON.stringify({ csv: text, dry_run: false }) });
+    alert('Imported. New items get their first stock check within 15 min.');
+    renderOosTrackerPage();
+  } catch (e) { alert('Import failed: ' + e.message); }
 }
 async function oosExclude(sku, sc, excluded, ask) {
   if (ask && !confirm(ask)) return;
