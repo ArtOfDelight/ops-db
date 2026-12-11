@@ -8039,7 +8039,11 @@ async function crLoad() {
 function crRender(msg) {
   const el = document.getElementById('crCards');
   if (!el) return;
-  if (!_crItems.length) { el.innerHTML = ''; return; }
+  if (!_crItems.length) {
+    el.innerHTML = `<div style="border:1px dashed var(--border);border-radius:12px;padding:12px 16px;margin:0 0 16px;background:var(--surface);font-size:13px">
+      <b>🚨 Complaints needing your decision</b> <span style="color:var(--ink-3)">— no live ones right now</span>${msg ? `<div style="margin-top:6px;font-size:12px">${msg}</div>` : ''}</div>`;
+    return;
+  }
   const c = _crItems[_crIdx];
   const esc = v => String(v ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   const full = Number(c.recommended) || 0;
