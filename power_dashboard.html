@@ -9347,12 +9347,15 @@ function accRender() {
   const p = _accPeople.find(x => x.employee_id === _accSel);
   const people = _accPeople.map(x => `<button class="${x.employee_id === _accSel ? 'active' : ''}" onclick="_accSel='${x.employee_id}';accRender()">
       ${digcEsc(x.name)} <span style="color:#999;font-size:11px">${x.employee_id}</span>
-      ${x.enabled ? '' : '<div class="acc-off" style="font-size:11px">no access</div>'}${x.is_access_admin ? '<div style="font-size:11px;color:#16a34a">access manager</div>' : ''}
+      ${x.is_api ? '<div style="font-size:11px;color:#7c3aed">🤖 API user</div>' : ''}${x.enabled ? '' : '<div class="acc-off" style="font-size:11px">no access</div>'}${x.is_access_admin ? '<div style="font-size:11px;color:#16a34a">access manager</div>' : ''}
     </button>`).join('');
   let right = '<div class="state-box"><div class="state-title">Pick a person</div></div>';
   if (p) {
     const sw = (id, on, onchange) => `<label class="acc-switch"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} onchange="${onchange}"><span></span></label>`;
-    let html = `<div class="acc-row"><b>Can log into ops dashboard</b>${sw('acc-enabled', p.enabled, 'accSave()')}</div>
+    let html = `<div class="acc-row"><b>${p.is_api ? 'API key works' : 'Can log into ops dashboard'}</b>${sw('acc-enabled', p.enabled, 'accSave()')}</div>
+                ${p.is_api ? `<div class="acc-row" style="flex-wrap:wrap;gap:8px"><span style="font-size:12px;color:#666">${p.has_key ? 'Key created ' + digcEsc(p.key_created_at) : 'No key yet'} · read + write on the tabs below</span>
+                  <button class="btn" onclick="accNewKey()">${p.has_key ? '🔄 Regenerate key' : '🔑 Generate key'}</button></div>
+                  <div id="acc-key"></div>` : ''}
                 ${p.is_access_admin ? '<div class="acc-row" style="color:#16a34a">Access manager — sees every tab (fixed: Ayaaz, Ajay, Nishat, Jatin, Sushant)</div>' : ''}`;
     let grp = null;
     opsdbTabCatalog().forEach(t => {
@@ -9367,6 +9370,7 @@ function accRender() {
         <div class="section-title">Ops Dashboard Access</div>
         <div class="section-sub">Pick a person, toggle what they can see. Changes save instantly and apply on their next page load. Only Ayaaz, Ajay, Nishat, Jatin and Sushant can open this page.</div>
       </div></div></div>
+      <div style="margin-bottom:10px"><button class="btn" onclick="accAddApiUser()">+ API user</button></div>
       <div class="acc-wrap"><div class="acc-people">${people}</div><div>${right}</div></div>
     </div>`;
 }
@@ -9389,6 +9393,50 @@ async function accSave() {
     accRender();
     const st2 = document.getElementById('acc-status'); if (st2) st2.textContent = '✓ Saved';
   } catch (e) { if (st) st.textContent = '⚠️ ' + e; }
+}
+
+async function accAddApiUser() {
+  const name = (document.getElementById('acc-api-name')?.value || '').trim() || null;
+  if (!name) {
+    const wrap = document.querySelector('.acc-wrap');
+    if (wrap && !document.getElementById('acc-api-name')) {
+      wrap.insertAdjacentHTML('beforebegin', `<div id="acc-api-form" style="margin-bottom:10px;display:flex;gap:8px">
+        <input id="acc-api-name" placeholder="API user name, e.g. Duet" style="padding:6px 10px;border:1px solid #ddd;border-radius:6px">
+        <button class="btn" onclick="accAddApiUser()">Create</button></div>`);
+      document.getElementById('acc-api-name').focus();
+    }
+    return;
+  }
+  const r = await fetch(`${API}/api/opsdb/api-users`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${_lsToken}` },
+    body: JSON.stringify({ name }),
+  });
+  const d = await r.json();
+  if (!r.ok) { const f = document.getElementById('acc-api-form'); if (f) f.insertAdjacentHTML('beforeend', `<span style="color:var(--red)">${digcEsc(d.detail || 'Failed')}</span>`); return; }
+  _accSel = d.employee_id;
+  renderAccessPage();
+}
+
+async function accNewKey() {
+  const p = _accPeople.find(x => x.employee_id === _accSel);
+  if (!p) return;
+  const out = document.getElementById('acc-key');
+  if (p.has_key && out && !out.dataset.confirm) {
+    out.dataset.confirm = '1';
+    out.innerHTML = '<div style="color:var(--red);font-size:12px;margin:6px 0">The old key will stop working. Click Regenerate again to confirm.</div>';
+    return;
+  }
+  const r = await fetch(`${API}/api/opsdb/api-users/${p.employee_id}/key`, {
+    method: 'POST', headers: { Authorization: `Bearer ${_lsToken}` },
+  });
+  const d = await r.json();
+  if (!r.ok) { if (out) out.textContent = '⚠️ ' + (d.detail || 'Failed'); return; }
+  Object.assign(p, { has_key: true, key_created_at: d.key_created_at });
+  accRender();
+  document.getElementById('acc-key').innerHTML = `<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:10px;margin:8px 0;font-size:12px">
+    <b>Copy this key now. It won't be shown again.</b><br>
+    <code style="word-break:break-all;user-select:all;display:block;margin:6px 0;font-size:13px">${digcEsc(d.key)}</code>
+    Use it as the header <code>Authorization: Bearer &lt;key&gt;</code> on ${digcEsc(API)}/api/...</div>`;
 }
 
 opsdbBoot();
