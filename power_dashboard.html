@@ -19304,10 +19304,16 @@ async function renderOosTrackerPage() {
   body.innerHTML = '<div style="padding:20px">Loading…</div>';
   try {
     if (_oos.view === 'rista') _oos.rista = await sfFetch('/api/admin/oos/rista-status');
+    else if (_oos.view === 'log') _oos.log = (await sfFetch(`/api/admin/oos/log?days=${_oos.logDays || 7}`)).rows || [];
     else if (_oos.view === 'zero') _oos.za = (await sfFetch(`/api/admin/zero-audits?days=${_oos.zaDays}`)).audits || [];
     else _oos.items = (await sfFetch('/api/admin/oos/items')).items || [];
   } catch (e) { body.innerHTML = `<div style="padding:20px;color:#b91c1c">${sfEsc(e.message)}</div>`; return; }
   oosDraw();
+}
+async function oosLogCsv() {
+  const rows = _oos.log || [], cols = ['item', 'sku', 'category', 'outlet', 'outlet_code', 'out_at', 'back_in_at', 'status', 'out_op_minutes'];
+  const csv = [cols.join(',')].concat(rows.map(r => cols.map(c => `"${String(r[c] ?? '').replace(/"/g, '""')}"`).join(','))).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `oos_log_${_oos.logDays || 7}d.csv`; a.click();
 }
 function oosRows() {
   return _oos.items.flatMap(i => i.outlets.map(o => ({ ...o, sku: i.sku, name: i.name, category: i.category || 'Other', unit: i.unit })));
@@ -19319,7 +19325,7 @@ function oosCount(n, of) { const c = n ? '#DC2626' : '#059669', bg = n ? '#FEE2E
 function oosDraw() {
   const body = document.getElementById('pageBody');
   const rows = oosRows(), tracked = rows.filter(r => r.status !== 'excluded'), excl = rows.filter(r => r.status === 'excluded');
-  const tabs = [['outlets', 'By outlet'], ['items', 'By item'], ['excluded', `Excluded${excl.length ? ` (${excl.length})` : ''}`], ['rista', 'Rista stock status'], ['zero', 'Zero audits']]
+  const tabs = [['outlets', 'By outlet'], ['items', 'By item'], ['excluded', `Excluded${excl.length ? ` (${excl.length})` : ''}`], ['log', 'Raw log'], ['rista', 'Rista stock status'], ['zero', 'Zero audits']]
     .map(([k, l]) => `<button onclick="oosSetView('${k}')" style="padding:7px 14px;border:1px solid ${_oos.view === k ? '#111' : '#d1d5db'};background:${_oos.view === k ? '#111' : '#fff'};color:${_oos.view === k ? '#fff' : '#111'};border-radius:8px;cursor:pointer;font-size:13px">${l}</button>`).join(' ');
   const last = rows.map(r => r.checked_at).filter(Boolean).sort().pop();
   let html = '';
@@ -19362,6 +19368,17 @@ function oosDraw() {
           ${open ? `<tr><td colspan="6" style="background:#fafafa;padding:8px 16px"><table class="data-table" style="width:100%;font-size:12px">${head.replace('Item', 'Outlet')}<tbody>${sorted.map(r => rowTr(r, true)).join('')}</tbody></table>
             <button onclick="event.stopPropagation();oosExclude('${sfEsc(i.sku)}',null,true,'Stop tracking ${sfEsc(i.name).replace(/'/g, '')} at every outlet?')" style="${oosRed};margin-top:8px">Exclude at all outlets</button></td></tr>` : ''}`;
       }).join('') || `<tr><td colspan="6" style="color:var(--ink-3)">${q ? 'No match' : 'Nothing out of stock'}</td></tr>`}</tbody></table>`;
+  } else if (_oos.view === 'log') {
+    const q = _oos.q.trim().toLowerCase(), lg = (_oos.log || []).filter(r => !q || r.item.toLowerCase().includes(q) || r.outlet.toLowerCase().includes(q) || r.sku.toLowerCase().includes(q));
+    html = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+      <input id="oosSearch" value="${sfEsc(_oos.q)}" placeholder="Filter item / outlet" oninput="_oos.q=this.value;oosDraw();const el=document.getElementById('oosSearch');el.focus();el.setSelectionRange(el.value.length,el.value.length)" style="width:260px;max-width:100%;padding:7px 10px;border:1px solid #d1d5db;border-radius:8px">
+      ${[1, 7, 30].map(d => `<button onclick="_oos.logDays=${d};renderOosTrackerPage()" style="${oosBtn};${(_oos.logDays || 7) === d ? 'background:#111;color:#fff;border-color:#111' : ''}">${d}d</button>`).join('')}
+      <button onclick="oosLogCsv()" style="${oosBtn}">⬇ CSV</button>
+      <span style="color:var(--ink-3);font-size:12px">${lg.length} stock-outs · one row each, a repeat stock-out is a new row</span></div>
+      <table class="data-table" style="width:100%;font-size:13px"><thead><tr><th>Item</th><th>Outlet</th><th>Out at</th><th>Back in at</th><th>Out for (open hrs)</th></tr></thead><tbody>
+      ${lg.map(r => `<tr><td>${sfEsc(r.item)}</td><td>${sfEsc(r.outlet)}</td><td>${oosTime(r.out_at)}</td>
+        <td>${r.status === 'open' ? '<b style="color:#DC2626">still out</b>' : r.status === 'excluded' ? `<span style="color:var(--ink-3)">excluded ${oosTime(r.back_in_at)}</span>` : oosTime(r.back_in_at)}</td>
+        <td>${oosDur(r.out_op_minutes)}</td></tr>`).join('') || '<tr><td colspan="5" style="color:var(--ink-3)">No stock-outs</td></tr>'}</tbody></table>`;
   } else if (_oos.view === 'excluded') {
     html = `<table class="data-table" style="width:100%;font-size:13px"><thead><tr><th>Item</th><th>Outlet</th><th>Excluded</th><th></th></tr></thead><tbody>
       ${oosGroup(excl, r => r.sku).map(([sku, rs]) => `<tr><td colspan="3" style="background:#f3f4f6;font-weight:700">${sfEsc(rs[0].name)} · ${rs.length} outlet${rs.length > 1 ? 's' : ''}</td>
