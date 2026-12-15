@@ -20726,14 +20726,16 @@ async function rpApi(method, path, body) {
   return d;
 }
 
-/* price book → { channels:Set, branches:[codes] } from the branch list */
+// price books never offered in Price changes (unused / closed outlets)
+const RP_HIDE_BOOKS = new Set(['Domlur', 'Head Office', 'New Residency', 'AOD + FC Jayanagar']);
+/* price book → { channels:Set, branches:[codes] } from the branch list; only NI_CHANNELS, the channels we sell on */
 function rpBooks() {
   const m = {};
   (_rp.branches || []).forEach(b => {
-    const raw = b.raw || {}, pb = raw.priceBook; if (!pb) return;
+    const raw = b.raw || {}, pb = raw.priceBook; if (!pb || RP_HIDE_BOOKS.has(pb)) return;
     const e = m[pb] || (m[pb] = { channels: new Set(), branches: [] });
     e.branches.push(b.code);
-    (raw.channels || []).forEach(c => c.name && e.channels.add(c.name));
+    (raw.channels || []).forEach(c => NI_CHANNELS.includes(c.name) && e.channels.add(c.name));
   });
   return m;
 }
@@ -21043,6 +21045,7 @@ function rpHistoryHtml() {
    saves the BOM, reads both back. Never syncs to Swiggy/Zomato: switching on stays manual. */
 const _ni = { view: 'new', ref: null, f: null, tq: '', mq: '', busy: false, confirm: false, result: null, history: [], msg: '' };
 const NI_UNITS = ['g', 'kg', 'ml', 'l', 'ea', 'pc', 'packet'];
+// The only channels offered in Rista Item Manager (New item + Price changes)
 const NI_CHANNELS = ['AOD Dine In', 'AOD Swiggy', 'AOD Zomato', 'FC Swiggy', 'Ownly', 'Swish-AOD', 'Tipplr'];
 
 async function niApi(method, path, body) {
