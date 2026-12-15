@@ -19258,7 +19258,7 @@ function arBadge(t, c) { return `<span style="display:inline-block;padding:1px 7
 function arCrit(c) { return arBadge(c, AR_COL[c] || '#6b7280'); }
 function arStatus(s) { return s === 'new' ? arBadge('new', '#2563eb') : arBadge('repeat', '#7c3aed'); }
 function arSplit(rows) {  // separate short / surplus totals — never summed together
-  let s = 0, p = 0; rows.forEach(r => { const v = r.value_inr || 0; if (r.direction === 'surplus' || v > 0) p += v; else s += v; });
+  let s = 0, p = 0; rows.forEach(r => { if (r.qty == null) return; const v = r.value_inr || 0; if (r.direction === 'surplus' || v > 0) p += v; else s += v; });
   return `<span style="color:#b91c1c">Short ${arInr(s)}</span> · <span style="color:#15803d">Surplus ${arInr(p)}</span>`;
 }
 async function renderAuditReportsPage() {
@@ -19276,8 +19276,10 @@ function arPoint(pt) {
   return `<div style="border-left:3px solid ${AR_COL[pt.criticality] || '#9ca3af'};padding:6px 10px;margin:6px 0;background:#fafafa;border-radius:4px">
     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${arCrit(pt.criticality)} ${arStatus(pt.status)}
       <b>${sfEsc(pt.item || '')}</b> <span style="color:var(--ink-3);font-size:11px">${sfEsc(pt.sku || '')} · ${sfEsc((pt.section || '').replace(/_/g, ' '))}</span></div>
-    <div style="font-size:13px;margin-top:3px;color:${pt.direction === 'surplus' ? '#15803d' : '#b91c1c'}">${pt.direction}: ${arQty(pt.qty, pt.unit)} (${arInr(pt.value_inr)})${arPct(pt.pct_of_usage)}${pt.consecutive_audits > 1 ? ` · ${pt.consecutive_audits} audits in a row` : ''}</div>
-    ${pt.reason ? `<div style="font-size:12px;color:var(--ink-2)">${sfEsc(pt.reason)}</div>` : ''}
+    ${pt.qty == null
+      ? `<div style="font-size:13px;margin-top:3px;color:var(--ink-1)">${sfEsc(pt.reason || '')}</div>`
+      : `<div style="font-size:13px;margin-top:3px;color:${pt.direction === 'surplus' ? '#15803d' : '#b91c1c'}">${pt.direction}: ${arQty(pt.qty, pt.unit)} (${arInr(pt.value_inr)})${arPct(pt.pct_of_usage)}${pt.consecutive_audits > 1 ? ` · ${pt.consecutive_audits} audits in a row` : ''}</div>
+    ${pt.reason ? `<div style="font-size:12px;color:var(--ink-2)">${sfEsc(pt.reason)}</div>` : ''}`}
     ${pt.action ? `<div style="font-size:12px"><b>Action:</b> ${sfEsc(pt.action)}</div>` : ''}
     ${(pt.audit_ids || []).length ? `<div style="font-size:11px;color:var(--ink-3)">Audits: ${pt.audit_ids.map(sfEsc).join(', ')}</div>` : ''}</div>`;
 }
