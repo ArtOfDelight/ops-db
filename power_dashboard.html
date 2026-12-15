@@ -1422,6 +1422,9 @@ div[style*="overflow-x:auto"] table tbody tr:hover td:first-child { background: 
       <button class="sb-item" id="sbitem-oostracker" onclick="navTo('oostracker')">
         <span class="sb-icon">🚫</span> Out of Stock
       </button>
+      <button class="sb-item" id="sbitem-auditreports" onclick="navTo('auditreports')">
+        <span class="sb-icon">🧮</span> Audit Reports
+      </button>
       <button class="sb-item" id="sbitem-technicians" onclick="navTo('technicians')">
         <span class="sb-icon">📞</span> Technicians
       </button>
@@ -1515,12 +1518,12 @@ function toggleSbGroup(name) {
 function navTo(page) {
   if (!_lsToken) { opsdbShowLogin(); return; }
   if (!opsdbCanSee(page)) { page = opsdbFirstPage(); if (!page) { pageBodyNoAccess(); return; } }
-  ['brief','appdownload','power','signin','scorecard','staffperf','ratings','products','recon','rrrecon','roster','outlets','paidleaves','complaints','reviews','checklist','opsreview','customers','tokenhealth','incpayout','outletvisit','stafffeedback','kitchenextra','ownlyanalytics','comments','broadcast','expansion','tasks','travelappr','salaryflags','salaries','livesalary','referrals','advances','cashfree','accounting','production','access','pestcontrol','orderaudit','ristaprices','ristastock','catalogue','missinginfo','checklisteditor','housemade','technicians','oostracker','tshirts','van','decisions'].forEach(id => {
+  ['brief','appdownload','power','signin','scorecard','staffperf','ratings','products','recon','rrrecon','roster','outlets','paidleaves','complaints','reviews','checklist','opsreview','customers','tokenhealth','incpayout','outletvisit','stafffeedback','kitchenextra','ownlyanalytics','comments','broadcast','expansion','tasks','travelappr','salaryflags','salaries','livesalary','referrals','advances','cashfree','accounting','production','access','pestcontrol','orderaudit','ristaprices','ristastock','catalogue','missinginfo','checklisteditor','housemade','technicians','auditreports','oostracker','tshirts','van','decisions'].forEach(id => {
     const btn = document.getElementById('sbitem-' + id);
     if (btn) btn.classList.toggle('active', id === page);
   });
-  const titles = { appdownload: '📲 App Download', ownlyanalytics: '📈 Ownly Analytics', kitchenextra: '⏱️ Extra Hours', brief: '📋 Daily Brief', power: '⚡ Power Status', signin: '🕐 Attendance Report', scorecard: '👥 Employee Dashboard', staffperf: '🏅 Staff Performance', ratings: '⭐ Outlet Performance', products: '🍽️ Product Rankings', recon: '💰 Daily Recon', rrrecon: '🏦 RR Reconciliation', roster: '🍳 Roster', outlets: '🏬 Outlets & Managers', paidleaves: '🌴 Paid Leaves', complaints: '🚫 Denied IGCCs', reviews: '📝 Reviews & AI Summary', checklist: '✅ Checklist Status', opsreview: '🗒️ Daily Review Status', customers: '👤 New vs Repeat Customers', tokenhealth: '🔑 Token Health', incpayout: '🏧 Incentive Payout', travelappr: '🛺 Travel Approvals', salaryflags: '🚩 Salary Flags', salaries: '💵 Salaries', livesalary: '💰 Live Salary', referrals: '🤝 Referral Payments', advances: '💳 Advances', outletvisit: '🏪 Outlet Visit Report', stafffeedback: '💬 Staff Feedback', comments: '💬 Dashboard Comments', broadcast: '📣 Broadcast', expansion: '🚀 Expansion', tasks: '🗂️ Task Manager', access: '🔐 Access', accounting: '📒 Accounting Dashboard', production: '🏭 Supply Chain Dashboard', pestcontrol: '🐜 Pest Control', orderaudit: '📦 Order Audit', ristaprices: '🏷️ Price Changes', ristastock: '📦 Rista Item Manager', catalogue: '🖼️ Catalogue', tshirts: '👕 Staff T-Shirts', van: '🚐 Van Tracker', missinginfo: '🪪 Missing Staff Info', checklisteditor: '📝 Checklist Editor', housemade: '🏭 Housemade Tracker', technicians: '📞 Technicians', oostracker: '🚫 Out of Stock', decisions: '⚖️ Decision Log' };
-  const groupOf = { scorecard:'performance', staffperf:'performance', ratings:'performance', products:'performance', reviews:'performance', customers:'performance', ownlyanalytics:'performance', recon:'finance', rrrecon:'finance', tokenhealth:'finance', incpayout:'finance', travelappr:'finance', salaryflags:'finance', salaries:'finance', livesalary:'finance', referrals:'finance', advances:'finance', roster:'operations', checklist:'operations', checklisteditor:'operations', housemade:'operations', technicians:'operations', oostracker:'operations', opsreview:'operations', outletvisit:'operations', kitchenextra:'operations', pestcontrol:'operations', orderaudit:'operations', ristaprices:'operations', ristastock:'operations', outlets:'management', paidleaves:'management', complaints:'management', comments:'management', broadcast:'management', expansion:'management', catalogue:'management', tshirts:'management', van:'operations', missinginfo:'management' };
+  const titles = { appdownload: '📲 App Download', ownlyanalytics: '📈 Ownly Analytics', kitchenextra: '⏱️ Extra Hours', brief: '📋 Daily Brief', power: '⚡ Power Status', signin: '🕐 Attendance Report', scorecard: '👥 Employee Dashboard', staffperf: '🏅 Staff Performance', ratings: '⭐ Outlet Performance', products: '🍽️ Product Rankings', recon: '💰 Daily Recon', rrrecon: '🏦 RR Reconciliation', roster: '🍳 Roster', outlets: '🏬 Outlets & Managers', paidleaves: '🌴 Paid Leaves', complaints: '🚫 Denied IGCCs', reviews: '📝 Reviews & AI Summary', checklist: '✅ Checklist Status', opsreview: '🗒️ Daily Review Status', customers: '👤 New vs Repeat Customers', tokenhealth: '🔑 Token Health', incpayout: '🏧 Incentive Payout', travelappr: '🛺 Travel Approvals', salaryflags: '🚩 Salary Flags', salaries: '💵 Salaries', livesalary: '💰 Live Salary', referrals: '🤝 Referral Payments', advances: '💳 Advances', outletvisit: '🏪 Outlet Visit Report', stafffeedback: '💬 Staff Feedback', comments: '💬 Dashboard Comments', broadcast: '📣 Broadcast', expansion: '🚀 Expansion', tasks: '🗂️ Task Manager', access: '🔐 Access', accounting: '📒 Accounting Dashboard', production: '🏭 Supply Chain Dashboard', pestcontrol: '🐜 Pest Control', orderaudit: '📦 Order Audit', ristaprices: '🏷️ Price Changes', ristastock: '📦 Rista Item Manager', catalogue: '🖼️ Catalogue', tshirts: '👕 Staff T-Shirts', van: '🚐 Van Tracker', missinginfo: '🪪 Missing Staff Info', checklisteditor: '📝 Checklist Editor', housemade: '🏭 Housemade Tracker', technicians: '📞 Technicians', auditreports: '🧮 Stock Audit Reports', oostracker: '🚫 Out of Stock', decisions: '⚖️ Decision Log' };
+  const groupOf = { scorecard:'performance', staffperf:'performance', ratings:'performance', products:'performance', reviews:'performance', customers:'performance', ownlyanalytics:'performance', recon:'finance', rrrecon:'finance', tokenhealth:'finance', incpayout:'finance', travelappr:'finance', salaryflags:'finance', salaries:'finance', livesalary:'finance', referrals:'finance', advances:'finance', roster:'operations', checklist:'operations', checklisteditor:'operations', housemade:'operations', technicians:'operations', auditreports:'operations', oostracker:'operations', opsreview:'operations', outletvisit:'operations', kitchenextra:'operations', pestcontrol:'operations', orderaudit:'operations', ristaprices:'operations', ristastock:'operations', outlets:'management', paidleaves:'management', complaints:'management', comments:'management', broadcast:'management', expansion:'management', catalogue:'management', tshirts:'management', van:'operations', missinginfo:'management' };
   if (groupOf[page]) {
     const g = document.getElementById('sbgroup-' + groupOf[page]);
     if (g) g.classList.add('open');
@@ -1579,6 +1582,7 @@ function navTo(page) {
   if (page === 'checklisteditor') renderChecklistEditorPage();
   if (page === 'technicians') renderTechniciansPage();
   if (page === 'oostracker') renderOosTrackerPage();
+  if (page === 'auditreports') renderAuditReportsPage();
   if (page === 'housemade') hmRender(document.getElementById('pageBody'));
   if (page === 'tasks')       renderTasksPage();
   if (page === 'decisions')   renderDecisionsPage();
@@ -19241,6 +19245,86 @@ async function hmRender(body) {
         <td>${r.planned ? fmt(r.planned) : '—'}</td><td>${r.entered ? fmt(r.entered) : '—'}</td><td class="hm-now" style="text-align:left;color:var(--ink-2)">${escHtml(r.by.join(', ')) || '—'}${r.last_at ? ` <span style="font-size:11px;color:var(--ink-3)">${tm(r.last_at)}</span>` : ''}</td>
         <td style="color:${col};font-weight:600;white-space:nowrap">${lbl}</td></tr>`; }).join('')}</table></details>`).join('')}
   </div>`;
+}
+
+// ── Stock Audit Reports: daily report POSTed by Audit Bot (/api/admin/audit-reports, Firestore audit_reports) ──
+// Rules from the bot spec: qty+unit next to ₹ always; never net short against surplus.
+const _ar = { dates: [], date: null, rep: null, view: 'outlets', open: {} };
+const AR_COL = { critical: '#dc2626', high: '#d97706', watch: '#6b7280' };
+function arInr(v) { return v == null ? '—' : (v < 0 ? '−' : '') + '₹' + Math.abs(Math.round(v)).toLocaleString('en-IN'); }
+function arQty(q, u) { return q == null ? '—' : `${q > 0 ? '+' : ''}${Number(Number(q).toFixed(3))} ${sfEsc(u || '')}`; }
+function arPct(p) { return p == null ? '' : ` · ${p > 0 ? '+' : ''}${Number(p).toFixed(1)}% of usage`; }
+function arBadge(t, c) { return `<span style="display:inline-block;padding:1px 7px;border-radius:9px;font-size:11px;font-weight:600;color:#fff;background:${c}">${sfEsc(t)}</span>`; }
+function arCrit(c) { return arBadge(c, AR_COL[c] || '#6b7280'); }
+function arStatus(s) { return s === 'new' ? arBadge('new', '#2563eb') : arBadge('repeat', '#7c3aed'); }
+function arSplit(rows) {  // separate short / surplus totals — never summed together
+  let s = 0, p = 0; rows.forEach(r => { const v = r.value_inr || 0; if (r.direction === 'surplus' || v > 0) p += v; else s += v; });
+  return `<span style="color:#b91c1c">Short ${arInr(s)}</span> · <span style="color:#15803d">Surplus ${arInr(p)}</span>`;
+}
+async function renderAuditReportsPage() {
+  const body = document.getElementById('pageBody');
+  body.innerHTML = '<div style="padding:20px">Loading…</div>';
+  try {
+    _ar.dates = (await sfFetch('/api/admin/audit-reports')).dates || [];
+    if (!_ar.date || !_ar.dates.includes(_ar.date)) _ar.date = _ar.dates[0] || null;
+    _ar.rep = _ar.date ? (await sfFetch('/api/admin/audit-reports/' + _ar.date)).report : null;
+  } catch (e) { body.innerHTML = `<div style="padding:20px;color:#b91c1c">${sfEsc(e.message)}</div>`; return; }
+  arDraw();
+}
+function arPick(d) { _ar.date = d; renderAuditReportsPage(); }
+function arPoint(pt) {
+  return `<div style="border-left:3px solid ${AR_COL[pt.criticality] || '#9ca3af'};padding:6px 10px;margin:6px 0;background:#fafafa;border-radius:4px">
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${arCrit(pt.criticality)} ${arStatus(pt.status)}
+      <b>${sfEsc(pt.item || '')}</b> <span style="color:var(--ink-3);font-size:11px">${sfEsc(pt.sku || '')} · ${sfEsc((pt.section || '').replace(/_/g, ' '))}</span></div>
+    <div style="font-size:13px;margin-top:3px;color:${pt.direction === 'surplus' ? '#15803d' : '#b91c1c'}">${pt.direction}: ${arQty(pt.qty, pt.unit)} (${arInr(pt.value_inr)})${arPct(pt.pct_of_usage)}${pt.consecutive_audits > 1 ? ` · ${pt.consecutive_audits} audits in a row` : ''}</div>
+    ${pt.reason ? `<div style="font-size:12px;color:var(--ink-2)">${sfEsc(pt.reason)}</div>` : ''}
+    ${pt.action ? `<div style="font-size:12px"><b>Action:</b> ${sfEsc(pt.action)}</div>` : ''}
+    ${(pt.audit_ids || []).length ? `<div style="font-size:11px;color:var(--ink-3)">Audits: ${pt.audit_ids.map(sfEsc).join(', ')}</div>` : ''}</div>`;
+}
+function arOutletCard(o) {
+  const c = o.counts || {}, cv = o.coverage, pts = o.points || [], col = o.collapsed || [];
+  const key = o.store_code, open = !!_ar.open[key];
+  return `<div style="border:1px solid #e5e7eb;border-radius:10px;padding:12px;background:#fff">
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b>${sfEsc(o.name || o.store_code)}</b> <span style="color:var(--ink-3);font-size:12px">${sfEsc(o.store_code)}</span></div>
+      <div style="font-size:12px">${['critical', 'high', 'watch'].map(k => `<span style="color:${AR_COL[k]};font-weight:600">${c[k] || 0} ${k}</span>`).join(' · ')}</div></div>
+    ${cv ? `<div style="font-size:12px;color:var(--ink-2);margin:6px 0;padding:5px 8px;background:#f3f4f6;border-radius:6px">Audits ${cv.audits ?? '—'} vs ${cv.regular_deliveries ?? '—'} regular deliveries · <span style="color:${cv.missed ? '#b91c1c' : 'inherit'}">missed ${cv.missed ?? 0}</span> · late ${cv.late ?? 0} · pending ${cv.pending ?? 0} · porter ${cv.porter ?? 0}</div>` : ''}
+    <div style="font-size:12px;margin-bottom:4px">${arSplit(pts.concat(col))}</div>
+    ${pts.map(arPoint).join('') || '<div style="color:var(--ink-3);font-size:13px">No main points</div>'}
+    ${col.length ? `<div style="margin-top:6px"><a href="#" onclick="_ar.open['${sfEsc(key)}']=!_ar.open['${sfEsc(key)}'];arDraw();return false" style="font-size:12px">${open ? 'Hide' : 'Show more'} (${col.length})</a>${open ? col.map(arPoint).join('') : ''}</div>` : ''}</div>`;
+}
+function arCompany(cw) {
+  const ri = cw.recipe_issues || [], kp = cw.kitchen_packing || [], cs = cw.chocolate_sauce || [];
+  const tbl = (head, rows) => `<div style="overflow-x:auto"><table class="data-table" style="width:100%;font-size:13px"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows || `<tr><td colspan="${head.length}" style="color:var(--ink-3);padding:12px">None</td></tr>`}</tbody></table></div>`;
+  return `<h3 style="margin:16px 0 6px">Recipe / BOM issues</h3>` + tbl(['Item', 'Direction', 'Outlets', 'Total', 'Level', 'Action'], ri.map(r => `<tr>
+      <td><b>${sfEsc(r.item)}</b> <span style="color:var(--ink-3);font-size:11px">${sfEsc(r.sku)}</span></td><td>${sfEsc(r.direction)}</td>
+      <td>${r.outlets_affected ?? (r.outlets || []).length}/${r.outlets_audited ?? '—'}<div style="font-size:11px;color:var(--ink-3)">${(r.outlets || []).map(x => `${sfEsc(x.store_code)} ${arQty(x.qty, x.unit)} (${arInr(x.value_inr)})`).join('<br>')}</div></td>
+      <td style="white-space:nowrap">${r.total_qty != null ? arQty(r.total_qty, r.unit) + '<br>' : ''}${arInr(r.total_value_inr)}</td>
+      <td>${arCrit(r.criticality)} ${arStatus(r.status)}</td><td>${sfEsc(r.action || '')}</td></tr>`).join(''))
+    + `<h3 style="margin:16px 0 6px">Kitchen packing errors</h3>` + tbl(['Transfer', 'Outlet', 'Item', 'Shortage', 'Level', 'Reason / action'], kp.map(r => `<tr>
+      <td>${sfEsc(r.transfer_id)}<div style="font-size:11px;color:var(--ink-3)">${sfEsc(r.transfer_date || '')}</div></td><td>${sfEsc(r.store_code)}</td>
+      <td>${sfEsc(r.item)} <span style="color:var(--ink-3);font-size:11px">${sfEsc(r.sku)}</span></td><td style="white-space:nowrap">${arQty(r.qty, r.unit)} (${arInr(r.value_inr)})</td>
+      <td>${arCrit(r.criticality)} ${arStatus(r.status)}</td><td>${sfEsc(r.reason || '')}<div><b>${sfEsc(r.action || '')}</b></div><div style="font-size:11px;color:var(--ink-3)">Audits: ${(r.audit_ids || []).map(sfEsc).join(', ')}</div></td></tr>`).join(''))
+    + `<h3 style="margin:16px 0 6px">Chocolate Sauce ${cw.chocolate_sauce_median_pct != null ? `<span style="font-weight:400;font-size:13px;color:var(--ink-3)">(median ${Number(cw.chocolate_sauce_median_pct).toFixed(1)}% of usage)</span>` : ''}</h3>`
+    + tbl(['Outlet', 'Variance', '% of usage', 'vs median', ''], cs.slice().sort((a, b) => (b.vs_median_pct || 0) - (a.vs_median_pct || 0)).map(r => `<tr style="${r.flag === 'outlier' ? 'background:#fef2f2' : ''}">
+      <td>${sfEsc(r.store_code)}</td><td>${arQty(r.qty, r.unit)} (${arInr(r.value_inr)})</td><td>${r.pct_of_usage != null ? Number(r.pct_of_usage).toFixed(1) + '%' : '—'}</td>
+      <td>${r.vs_median_pct != null ? (r.vs_median_pct > 0 ? '+' : '') + Number(r.vs_median_pct).toFixed(1) + ' pp' : '—'}</td><td>${r.flag === 'outlier' ? arBadge('outlier', '#dc2626') : ''}</td></tr>`).join(''));
+}
+function arDraw() {
+  const body = document.getElementById('pageBody'), r = _ar.rep;
+  if (!r) { body.innerHTML = '<div style="padding:20px;color:var(--ink-3)">No audit reports received yet. Audit Bot POSTs to /api/admin/audit-reports.</div>'; return; }
+  const s = r.summary || {}, tab = (v, l) => `<button onclick="_ar.view='${v}';arDraw()" style="padding:6px 14px;border-radius:6px;cursor:pointer;border:1px solid #d1d5db;${_ar.view === v ? 'background:#111;color:#fff' : 'background:#fff'}">${l}</button>`;
+  const outlets = (r.outlets || []).slice().sort((a, b) => ((b.counts || {}).critical || 0) - ((a.counts || {}).critical || 0) || ((b.counts || {}).high || 0) - ((a.counts || {}).high || 0));
+  body.innerHTML = `<div style="padding:20px;max-width:1300px">
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+      <select onchange="arPick(this.value)" style="padding:6px 8px;border-radius:6px;border:1px solid #d1d5db">${_ar.dates.map(d => `<option ${d === _ar.date ? 'selected' : ''}>${d}</option>`).join('')}</select>
+      <span style="font-size:13px;color:var(--ink-3)">Window ${sfEsc((r.window || {}).from || '')} → ${sfEsc((r.window || {}).to || '')} · ${s.outlets_covered ?? '—'} outlets</span>
+      <span style="font-size:13px"><b style="color:${AR_COL.critical}">${s.critical || 0} critical</b> · <b style="color:${AR_COL.high}">${s.high || 0} high</b> · <b style="color:${AR_COL.watch}">${s.watch || 0} watch</b></span>
+      <span style="flex:1"></span>${tab('outlets', 'By outlet')} ${tab('company', 'Company-wide')}</div>
+    ${_ar.view === 'company' ? arCompany(r.company_wide || {}) : `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(380px,100%),1fr));gap:12px">${outlets.map(arOutletCard).join('')}</div>`}
+    <div style="margin-top:18px;font-size:12px;color:var(--ink-3)">
+      ${(r.excluded_outlets || []).length ? `<div>Excluded: ${r.excluded_outlets.map(x => `${sfEsc(x.name || x.store_code)}: ${sfEsc(x.reason || '')}`).join(' · ')}</div>` : ''}
+      ${(r.limitations || []).map(l => `<div>• ${sfEsc(l)}</div>`).join('')}
+      <div>Generated ${sfEsc(r.generated_at || '')} · received ${sfEsc(r.received_at || '')}</div></div></div>`;
 }
 
 // ── Technicians: phone book for repairs (Firestore technician_contacts; Ops app reads it) ──
