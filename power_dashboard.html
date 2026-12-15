@@ -21102,7 +21102,7 @@ function niFormHtml() {
   const cat = R.categories.find(c => c.id === f.categoryId);
   const catalogCats = R.categories.filter(c => (c.types || []).includes('catalog'));
   return `${NI_CB_CSS}
-  <div class="ex-card"><h3>1 · Start from a similar item <span class="pc-muted">copies its category, tags, taxes, charges, option sets, prices and BOM; you change what's different</span></h3>
+  <div class="ex-card"><h3>1 · Start from a similar item <span class="pc-muted">copies its category, tags, taxes, charges, option sets and prices, not the BOM; you change what's different</span></h3>
     ${f.templateId ? `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><span>Copied from <b>${pcEsc(f.templateName)}</b></span><span class="pc-muted">pick another to replace it</span></div>` : ''}
     ${niComboHtml('tpl', 'Type to search an existing item by name or SKU…')}
   </div>
@@ -21245,7 +21245,7 @@ function niBomHtml() {
     <td><input class="ex-in" type="number" min="1" max="100" style="width:70px" value="${m.yield ?? 100}" oninput="_ni.f.bom[${i}].yield=this.value"></td>
     <td><button class="ex-link" onclick="_ni.f.bom.splice(${i},1);niRender()">✕</button></td></tr>`).join('');
   return `<table class="pc-tbl"><thead><tr><th style="text-align:left;width:50%">Ingredient</th><th>Qty per item</th><th>Unit</th><th>Yield %</th><th></th></tr></thead>
-    <tbody>${rows || '<tr><td colspan="5" class="pc-muted">No ingredients yet. Pick a template above to copy its BOM, or add below.</td></tr>'}</tbody></table>
+    <tbody>${rows || '<tr><td colspan="5" class="pc-muted">No ingredients yet. The BOM is not copied from the similar item. Add the recipe for this item below.</td></tr>'}</tbody></table>
     <div style="margin-top:8px">${niComboHtml('mat', '+ Add ingredient: type a name or SKU…')}</div>`;
 }
 function niAddMat(id) {
@@ -21269,7 +21269,7 @@ async function niPickTemplate(id) {
       // only cells the grid shows
       prices: Object.fromEntries(t.prices.filter(p => p.price != null && _ni.ref.priceBooks.some(b => b.groupId === p.groupId && b.channels.some(c => c.channelId === p.channelId && NI_CHANNELS.includes(c.name))))
         .map(p => [`${p.groupId}|${p.channelId}`, p.price])),
-      bom: t.bom.map(m => ({ ...m, unit: m.unit })),
+      // BOM is never copied: the new item's recipe is entered by hand in step 6
     });
     niSetMsg('');
   } catch (e) { niSetMsg(e.message); return; }
