@@ -10696,7 +10696,7 @@ function _otRenderHost(staging) {
       pickable.map(e => `<option value="${e.employee_id}" ${o.manager && o.manager.employee_id === e.employee_id ? 'selected' : ''}>${e.short_name || e.full_name} (${e.employee_id})</option>`)
     ).join('');
     const staffChips = o.staff.length
-      ? `<div class="ot-staff-list">${o.staff.map(s => `<span class="ot-chip">${s.short_name || s.full_name} (${s.employee_id})${_otLeaveBadge(s.employee_id, leaveSpans)}<button onclick="_otRemoveStaff('${s.employee_id}')" title="Remove from ${o.code}">✕</button></span>`).join('')}</div>`
+      ? `<div class="ot-staff-list">${o.staff.map(s => `<span class="ot-chip">${o.is_cloud_roster ? `<label title="Trainee: never alone on a shift" style="display:flex;align-items:center;gap:3px;cursor:pointer"><input type="checkbox" ${s.is_trainee ? 'checked' : ''} onchange="_otSetTrainee('${s.employee_id}', this.checked)">🎓</label>` : ''}${s.short_name || s.full_name} (${s.employee_id})${_otLeaveBadge(s.employee_id, leaveSpans)}<button onclick="_otRemoveStaff('${s.employee_id}')" title="Remove from ${o.code}">✕</button></span>`).join('')}</div>`
       : `<div class="ot-empty">No staff assigned yet.</div>`;
     const addOpts = ['<option value="">+ add staff…</option>'].concat(
       pickable.filter(e => !(o.staff.some(s => s.employee_id === e.employee_id))).map(e => `<option value="${e.employee_id}">${e.short_name || e.full_name} (${e.employee_id})</option>`)
@@ -10718,14 +10718,12 @@ function _otRenderHost(staging) {
         <div class="ot-row" style="margin-bottom:0"><span class="ot-label">Pool candidates</span><span class="ot-empty">any outlet, one outlet per day</span></div>
         ${poolChips}
         ${o.is_cloud_roster ? `
-        <div class="ot-row" style="margin-bottom:4px"><span class="ot-label">Roster shifts</span><span class="ot-empty">ticked = shown in this outlet's roster on those days</span></div>
-        <table style="border-collapse:collapse;font-size:12px;margin-bottom:4px">
-          <tr style="color:var(--ink-3);font-size:11px"><td></td><td style="padding:2px 10px;text-align:center">Mon–Thu</td><td style="padding:2px 10px;text-align:center">Fri–Sun</td></tr>
-          ${(staging.cloud_slots || []).map(sl => `<tr>
-            <td style="padding:2px 10px 2px 0">${sl.name}${sl.single ? ' <span style="color:var(--ink-3)">· 1 person</span>' : ''}</td>
-            ${['weekday','weekend'].map(p => `<td style="text-align:center"><input type="checkbox" ${(o.roster_slots?.[p] || []).includes(sl.key) ? 'checked' : ''} onchange="_otSetSlot('${o.code}','${p}','${sl.key}',this.checked)"></td>`).join('')}
-          </tr>`).join('')}
-        </table>` : ''}
+        <div class="ot-row" style="margin-bottom:0"><span class="ot-label">Hours</span>
+          <select class="ot-select" onchange="_otSetHours('${o.code}', this.value)">
+            <option value="full" ${o.hours_type !== 'half' ? 'selected' : ''}>Full · 11 AM – 2 AM</option>
+            <option value="half" ${o.hours_type === 'half' ? 'selected' : ''}>Half · 2 PM – 1 AM</option>
+          </select>
+          <span class="ot-empty">shifts follow the roster rules · tick 🎓 for trainees</span></div>` : ''}
       </div>
     </div>`;
   }).join('');
@@ -10773,6 +10771,26 @@ async function _otSetSlot(outletCode, part, key, on) {
     body: JSON.stringify(slots),
   });
   if (!r.ok) alert('Could not save roster shifts');
+  _otRefresh();
+}
+
+async function _otSetTrainee(employeeId, on) {
+  const r = await fetch(`${API}/api/admin/employees/${employeeId}/trainee`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${_lsToken}` },
+    body: JSON.stringify({ is_trainee: on }),
+  });
+  if (!r.ok) alert('Could not save trainee tag');
+  _otRefresh();
+}
+
+async function _otSetHours(outletCode, hoursType) {
+  const r = await fetch(`${API}/api/admin/outlets/${outletCode}/hours-type`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${_lsToken}` },
+    body: JSON.stringify({ hours_type: hoursType }),
+  });
+  if (!r.ok) alert('Could not save outlet hours');
   _otRefresh();
 }
 
