@@ -19658,7 +19658,7 @@ function ceDraw() {
       <div style="color:var(--ink-3);font-size:11px;min-width:36px">#${x.order}</div>
       <div style="flex:1;min-width:0">
         <div style="font-size:14px">${sfEsc(x.question_text)}</div>
-        <div style="margin-top:4px">${chip(ceFreqLabel(x), '#2563eb')}${x.image_required ? chip('📷 Photo', '#7c3aed') : ''}${x.is_critical ? chip('⚠ Critical', '#b91c1c') : ''}${ceTypesOf(x).map(t => chip(t, '#15803d')).join('')}</div>
+        <div style="margin-top:4px">${chip(ceFreqLabel(x), '#2563eb')}${x.image_required ? (x.media_type === 'video' ? chip('🎥 Video', '#7c3aed') : chip('📷 Photo', '#7c3aed')) : ''}${x.is_critical ? chip('⚠ Critical', '#b91c1c') : ''}${ceTypesOf(x).map(t => chip(t, '#15803d')).join('')}</div>
       </div>
       <button style="${btn}" onclick="ceOpenEdit(${sfEsc(JSON.stringify(x.id))})">Edit</button>
       <button style="${btn};color:#b91c1c" onclick="ceDelete(${sfEsc(JSON.stringify(x.id))})">Delete</button>
@@ -19689,7 +19689,7 @@ function ceDraw() {
 
 function ceOpenEdit(id) {
   const x = id ? _ce.questions.find(q => q.id === id) : {
-    question_text: '', time_slot: _ce.slot !== 'all' ? _ce.slot : 'Morning', days: 'All', image_required: false, is_critical: false,
+    question_text: '', time_slot: _ce.slot !== 'all' ? _ce.slot : 'Morning', days: 'All', image_required: false, media_type: 'photo', is_critical: false,
     order: Math.max(0, ..._ce.questions.map(q => q.order || 0)) + 1,
     outlet_applicability: _ce.type !== 'all' && _ce.type !== 'none' ? { [_ce.type]: true } : {},
   };
@@ -19720,6 +19720,7 @@ function ceOpenEdit(id) {
       </div>
       <label style="${lab}">Options</label>
       <label style="margin-right:14px"><input type="checkbox" id="ceImg" ${x.image_required ? 'checked' : ''}> 📷 Photo required</label>
+      <label style="margin-right:14px"><input type="checkbox" id="ceVid" ${x.media_type === 'video' ? 'checked' : ''}> 🎥 Video instead of photo</label>
       <label><input type="checkbox" id="ceCrit" ${x.is_critical ? 'checked' : ''}> ⚠ Critical</label>
       <label style="${lab}">On these checklists</label>
       <div id="ceTypes">${_ce.types.map(t => `<label style="display:inline-block;margin:3px 12px 3px 0"><input type="checkbox" value="${sfEsc(t)}" ${x.outlet_applicability?.[t] ? 'checked' : ''}> ${sfEsc(t)}</label>`).join('')}</div>
@@ -19746,7 +19747,7 @@ async function ceSave() {
   document.querySelectorAll('#ceTypes input:checked').forEach(i => appl[i.value] = true);
   const payload = {
     question_text: text, time_slot: slot, days: weekly ? days.join(',') : 'All',
-    image_required: document.getElementById('ceImg').checked, is_critical: document.getElementById('ceCrit').checked,
+    image_required: document.getElementById('ceImg').checked || document.getElementById('ceVid').checked, media_type: document.getElementById('ceVid').checked ? 'video' : 'photo', is_critical: document.getElementById('ceCrit').checked,
     order: parseInt(document.getElementById('ceOrder').value) || 999, outlet_applicability: appl,
   };
   b.disabled = true; b.textContent = 'Saving…';
