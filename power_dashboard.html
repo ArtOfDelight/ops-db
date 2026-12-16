@@ -19393,7 +19393,11 @@ async function renderOosTrackerPage() {
     else if (_oos.view === 'log') _oos.log = (await sfFetch(`/api/admin/oos/log?days=${_oos.logDays || 7}`)).rows || [];
     else if (_oos.view === 'zero') _oos.za = (await sfFetch(`/api/admin/zero-audits?days=${_oos.zaDays}`)).audits || [];
     else if (_oos.view === 'catexcl') _oos.catExcl = (await sfFetch('/api/admin/oos/status-items?active=false')).items || [];
-    else _oos.items = (await sfFetch('/api/admin/oos/items')).items || [];
+    else {
+      const [it, ina] = await Promise.all([sfFetch('/api/admin/oos/items'), _oos.view === 'excluded' ? sfFetch('/api/admin/oos/inactive') : null]);
+      _oos.items = it.items || [];
+      if (ina) _oos.inactive = ina.items || [];
+    }
   } catch (e) { body.innerHTML = `<div style="padding:20px;color:#b91c1c">${sfEsc(e.message)}</div>`; return; }
   oosDraw();
 }
@@ -19484,6 +19488,13 @@ function oosDraw() {
         <td style="background:#f3f4f6">${rs.length > 1 ? `<button onclick="oosExclude('${sfEsc(sku)}',null,false)" style="${oosBtn}">Include all</button>` : ''}</td></tr>` +
         rs.map(r => `<tr><td></td><td>${sfEsc(r.outlet_name)}</td><td style="color:var(--ink-3)">${r.excluded_at ? oosTime(r.excluded_at) : ''}${r.excluded_by ? ' by ' + sfEsc(r.excluded_by) : ''}</td>
           <td><button onclick="oosExclude('${sfEsc(r.sku)}','${sfEsc(r.store_code)}',false)" style="${oosBtn}">Include</button></td></tr>`).join('')).join('') || '<tr><td colspan="4" style="color:var(--ink-3)">Nothing excluded</td></tr>'}</tbody></table>`;
+    const ina = _oos.inactive || [];
+    html += `<h3 style="margin:22px 0 4px;font-size:15px">Inactive (from CSV) · ${ina.length}</h3>
+      <div style="margin-bottom:8px;color:var(--ink-3);font-size:12px">Dropped by a master-list import (missing from the file, not Active, or no threshold). Not polled. Reactivate keeps the last threshold.</div>
+      <table class="data-table" style="width:100%;font-size:13px"><thead><tr><th>Item</th><th>Outlet</th><th>Last threshold</th><th>Inactive since</th><th></th></tr></thead><tbody>
+      ${oosGroup(ina, r => r.sku).map(([sku, rs]) => `<tr><td colspan="5" style="background:#f3f4f6;font-weight:700">${sfEsc(rs[0].name)} <span style="font-weight:400;color:var(--ink-3);font-size:11px">${sfEsc(rs[0].category || '')} · ${sfEsc(sku)}</span> · ${rs.length} outlet${rs.length > 1 ? 's' : ''}</td></tr>` +
+        rs.map(r => `<tr><td></td><td>${sfEsc(r.outlet_name)}</td><td>${oosQty(r.threshold)}</td><td style="color:var(--ink-3)">${oosTime(r.updated_at)}</td>
+          <td><button onclick="oosReactivate('${sfEsc(r.sku)}','${sfEsc(r.store_code)}')" style="${oosBtn}">Reactivate</button></td></tr>`).join('')).join('') || '<tr><td colspan="5" style="color:var(--ink-3)">Nothing inactive</td></tr>'}</tbody></table>`;
   } else if (_oos.view === 'rista') {
     const st = _oos.rista?.stores || [];
     html = `<div style="margin-bottom:10px"><b style="color:#DC2626">${st.reduce((s, x) => s + (x.out_count || 0), 0)}</b> items marked out of stock on Rista <span style="color:var(--ink-3)">· live, active items from Rista catalog, all channels${_oos.rista?.checked_at ? ' · ' + oosTime(_oos.rista.checked_at) : ''}</span></div>
@@ -19568,6 +19579,10 @@ async function oosImportMaster(inp) {
     alert('Imported. New items get their first stock check within 15 min.');
     renderOosTrackerPage();
   } catch (e) { alert('Import failed: ' + e.message); }
+}
+async function oosReactivate(sku, store_code) {
+  try { await sfFetch('/api/admin/oos/reactivate', { method: 'POST', body: JSON.stringify({ sku, store_code }) }); renderOosTrackerPage(); }
+  catch (e) { alert('Failed to reactivate: ' + e.message); }
 }
 async function oosCatActive(sku, active, ask) {
   if (ask && !confirm(ask)) return;
