@@ -7536,6 +7536,7 @@ function _svRender() {
         <span style="font-size:13px;font-weight:600;color:var(--ink);min-width:180px;text-align:center">${weekLabel}</span>
         <button onclick="_wrShiftWeek(1)" style="padding:6px 12px;background:var(--bg);border:1px solid var(--border-2);border-radius:6px;cursor:pointer;font-size:14px;color:var(--ink-2)">›</button>
         <button onclick="_wrState.data=null;_svLoad()" style="padding:6px 14px;background:var(--bg);border:1px solid var(--border-2);border-radius:6px;cursor:pointer;font-size:12px;color:var(--ink-2)">↺ Reload</button>
+        <button onclick="_svpAllHistory()" style="padding:6px 14px;background:var(--bg);border:1px solid var(--border-2);border-radius:6px;cursor:pointer;font-size:12px;color:var(--ink-2)">📜 Edit history</button>
         ${dirtyCount > 0 ? `
         <button onclick="_wrPublish()" style="padding:6px 18px;background:#2563eb;color:white;border:none;border-radius:6px;cursor:pointer;font-size:12px;font-weight:700">
           💾 Publish ${dirtyCount} change${dirtyCount>1?'s':''}
@@ -7556,11 +7557,151 @@ function _svRender() {
     </div>`;
 }
 
-function _svOpenEditor(outlet, date) {
-  _wrState.editCell = { outlet, date };
-  _wrEditOutlet = outlet;
-  _wrEditShift = '';
-  _svRender();
+/* Box pop-up: Nishat edits roster + sign-in/out for one outlet×date; history below. */
+const _SVP_EDITORS = ['AOD005'];
+let _svp = null;  // { outlet, date, rows, names, log, canEdit }
+
+const _svpHM = s => { const m = String(s || '').match(/(\d{2}:\d{2})(:\d{2})?$/); return m ? m[1] : ''; };
+const _svpPast = date => _wrParseDMY(date) < new Date(new Date().toDateString());
+
+async function _svOpenPopup(outlet, date) {
+  const canEdit = _SVP_EDITORS.includes(OPSDB_ME?.employee_id);
+  _svp = { outlet, date, rows: [], names: {}, log: [], canEdit, loading: true };
+  _svpDraw();
+  const H = { headers: { Authorization: `Bearer ${_lsToken}` } };
+  try {
+    const [day, log] = await Promise.all([
+      fetch(`${API}/api/ops/roster/for-date?date=${encodeURIComponent(date)}`, H).then(r => r.json()),
+      fetch(`${API}/api/ops/roster/edit-log?date=${encodeURIComponent(date)}&outlet=${outlet}`, H).then(r => r.json()).catch(() => ({})),
+    ]);
+    const past = _svpPast(date);
+    Object.values(_wrState.data?.week || {}).forEach(w => (w.entries || []).forEach(e => { _svp.names[e.employee_id] = e.employee_name || e.employee_id; }));
+    (day.entries || []).forEach(e => { _svp.names[e.employee_id] = e.employee_name || e.employee_id; });
+    _svp.dayEntries = day.entries || [];
+    _svp.rows = _svp.dayEntries.filter(e => (e.outlet || '').toUpperCase() === outlet).map(e => {
+      const sh = _wrState.shifts.find(s => s.shift_id === e.shift) || {};
+      return { employee_id: e.employee_id, outlet, shift: e.shift || '',
+        sign_in: _svpHM(e.sign_in_time) || (past ? _svpHM(sh.start_time) : ''),
+        sign_out: _svpHM(e.sign_out_time) || (past ? _svpHM(sh.end_time) : '') };
+    });
+    _svp.log = log.logs || [];
+  } catch (e) { _svp.error = e.message; }
+  _svp.loading = false;
+  _svpDraw();
+}
+
+function _svpSet(i, field, val) {
+  const r = _svp.rows[i];
+  if (field === 'shift' && _svpPast(_svp.date)) {
+    const sh = _wrState.shifts.find(s => s.shift_id === val) || {};
+    const old = _wrState.shifts.find(s => s.shift_id === r.shift) || {};
+    if (!r.sign_in || r.sign_in === _svpHM(old.start_time)) r.sign_in = _svpHM(sh.start_time);
+    if (!r.sign_out || r.sign_out === _svpHM(old.end_time)) r.sign_out = _svpHM(sh.end_time);
+  }
+  r[field] = val;
+  _svpDraw();
+}
+
+function _svpAdd() {
+  const id = document.getElementById('svp-add')?.value;
+  if (!id || _svp.rows.some(r => r.employee_id === id)) return;
+  _svp.rows.push({ employee_id: id, outlet: _svp.outlet, shift: '', sign_in: '', sign_out: '', added: true });
+  _svpDraw();
+}
+
+async function _svpSave() {
+  const btn = document.getElementById('svp-save');
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+  try {
+    const r = await fetch(`${API}/api/ops/roster/cell-edit`, {
+      method: 'POST', headers: { Authorization: `Bearer ${_lsToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ date: _svp.date, outlet: _svp.outlet, rows: _svp.rows.filter(x => !(x.added && x.remove)) }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || 'Save failed');
+    const { outlet, date } = _svp;
+    _wrState.data = null;
+    _svLoad();
+    _svOpenPopup(outlet, date);
+  } catch (e) {
+    if (btn) { btn.disabled = false; btn.textContent = 'Save'; }
+    alert(e.message);
+  }
+}
+
+function _svpClose() { _svp = null; document.getElementById('svp-modal')?.remove(); }
+
+function _svpDraw() {
+  let m = document.getElementById('svp-modal');
+  if (!_svp) { m?.remove(); return; }
+  if (!m) {
+    m = document.createElement('div');
+    m.id = 'svp-modal';
+    m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:40px 12px;overflow:auto';
+    m.onclick = ev => { if (ev.target === m) _svpClose(); };
+    document.body.appendChild(m);
+  }
+  const { outlet, date, canEdit } = _svp;
+  const dis = canEdit ? '' : 'disabled';
+  const inp = 'font-size:12px;padding:4px 6px;border:1px solid var(--border-2);border-radius:6px;background:var(--surface);color:var(--ink)';
+  const shiftOpts = (cur) => `<option value="">Shift…</option>` + _svGetShiftsForOutlet(outlet).map(s =>
+    `<option value="${s.shift_id}" ${cur === s.shift_id ? 'selected' : ''}>${escHtml(s.shift_name)} ${_svpHM(s.start_time)}–${_svpHM(s.end_time)}</option>`).join('');
+  const rows = _svp.rows.map((r, i) => {
+    const off = ['WO', 'PL', 'UPL'].includes(r.outlet);
+    return `<tr style="${r.remove ? 'opacity:.4;text-decoration:line-through' : ''}">
+      <td style="padding:6px;font-weight:600;font-size:12px">${escHtml(_svp.names[r.employee_id] || r.employee_id)}</td>
+      <td style="padding:6px"><select ${dis} style="${inp}" onchange="_svpSet(${i},'outlet',this.value)">
+        ${[outlet, 'WO', 'PL', 'UPL'].map(o => `<option ${r.outlet === o ? 'selected' : ''}>${o}</option>`).join('')}</select></td>
+      <td style="padding:6px"><select ${dis || (off ? 'disabled' : '')} style="${inp};max-width:190px" onchange="_svpSet(${i},'shift',this.value)">${shiftOpts(r.shift)}</select></td>
+      <td style="padding:6px"><input type="time" ${dis || (off ? 'disabled' : '')} value="${off ? '' : r.sign_in}" style="${inp}" onchange="_svpSet(${i},'sign_in',this.value)"></td>
+      <td style="padding:6px"><input type="time" ${dis || (off ? 'disabled' : '')} value="${off ? '' : r.sign_out}" style="${inp}" onchange="_svpSet(${i},'sign_out',this.value)"></td>
+      <td style="padding:6px">${canEdit ? `<button onclick="_svpSet(${i},'remove',${!r.remove})" style="${inp};cursor:pointer;color:var(--red)">${r.remove ? 'Undo' : '✕'}</button>` : ''}</td>
+    </tr>`;
+  }).join('');
+  const inBox = new Set(_svp.rows.map(r => r.employee_id));
+  const addOpts = Object.entries(_svp.names).filter(([id]) => !inBox.has(id)).sort((a, b) => a[1].localeCompare(b[1]))
+    .map(([id, n]) => {
+      const cur = (_svp.dayEntries || []).find(e => e.employee_id === id);
+      return `<option value="${id}">${escHtml(n)}${cur?.outlet ? ` (now ${cur.outlet})` : ''}</option>`;
+    }).join('');
+  const lbl = { outlet: 'Outlet', shift: 'Shift', start_time: 'Shift start', end_time: 'Shift end', sign_in_time: 'Sign-in', sign_out_time: 'Sign-out' };
+  const shName = v => (_wrState.shifts.find(s => s.shift_id === v) || {}).shift_name || v;
+  const hist = _svp.log.map(l => `<div style="padding:6px 0;border-bottom:1px solid var(--border);font-size:11px">
+      <b>${escHtml(l.employee_name || l.employee_id)}</b> · ${l.action} by ${escHtml(l.by_name || l.by)} · <span style="color:var(--ink-3)">${new Date(l.at).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}</span>
+      <div style="color:var(--ink-3)">${Object.entries(l.changes || {}).filter(([f]) => !['start_time', 'end_time'].includes(f)).map(([f, [a, b]]) =>
+        `${lbl[f] || f}: ${escHtml(f === 'shift' ? shName(a) : a) || '—'} → <span style="color:var(--ink)">${escHtml(f === 'shift' ? shName(b) : b) || '—'}</span>`).join(' · ')}</div></div>`).join('');
+  m.innerHTML = `<div style="background:var(--surface);color:var(--ink);border-radius:12px;padding:18px;width:100%;max-width:760px;box-shadow:0 10px 40px rgba(0,0,0,.3)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <div style="font-size:16px;font-weight:800">${outlet} · ${date}</div>
+      <button onclick="_svpClose()" style="${inp};cursor:pointer">✕</button></div>
+    ${_svp.loading ? '<div style="padding:20px;color:var(--ink-3)">Loading…</div>' : _svp.error ? `<div style="color:var(--red)">${escHtml(_svp.error)}</div>` : `
+    ${_svp.all ? '' : `
+    ${canEdit ? '' : '<div style="font-size:11px;color:var(--ink-3);margin-bottom:8px">View only — only Nishat can edit.</div>'}
+    <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse">
+      <tr style="font-size:10px;text-transform:uppercase;color:var(--ink-3);text-align:left"><th style="padding:6px">Staff</th><th style="padding:6px">Outlet / leave</th><th style="padding:6px">Shift</th><th style="padding:6px">Sign-in</th><th style="padding:6px">Sign-out</th><th></th></tr>
+      ${rows || '<tr><td colspan="6" style="padding:10px;color:var(--ink-3);font-size:12px">No one rostered.</td></tr>'}
+    </table></div>
+    ${canEdit ? `<div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">
+      <select id="svp-add" style="${inp};flex:1;min-width:180px"><option value="">Add staff…</option>${addOpts}</select>
+      <button onclick="_svpAdd()" style="${inp};cursor:pointer">+ Add</button>
+      <button id="svp-save" onclick="_svpSave()" style="padding:6px 18px;font-size:12px;font-weight:700;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer">Save</button></div>
+      <div style="font-size:10px;color:var(--ink-3);margin-top:6px">Didn't come → set UPL. Sign-out earlier than sign-in counts as next day.</div>` : ''}`}
+    <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--ink-3);margin:16px 0 4px">History</div>
+    ${hist || '<div style="font-size:11px;color:var(--ink-3)">No edits yet.</div>'}`}
+  </div>`;
+}
+
+function _svOpenEditor(outlet, date) { _svOpenPopup(outlet, date); }
+
+async function _svpAllHistory() {
+  _svp = { outlet: 'All edits', date: 'last 60 days', rows: [], names: {}, log: [], canEdit: false, loading: true, all: true };
+  _svpDraw();
+  try {
+    const r = await fetch(`${API}/api/ops/roster/edit-log?days=60`, { headers: { Authorization: `Bearer ${_lsToken}` } });
+    _svp.log = ((await r.json()).logs || []).map(l => ({ ...l, employee_name: `${l.date} · ${l.box_outlet} · ${l.employee_name || l.employee_id}` }));
+  } catch (e) { _svp.error = e.message; }
+  _svp.loading = false;
+  _svpDraw();
 }
 
 function _svRemoveStaff(outlet, date, employeeId) {
