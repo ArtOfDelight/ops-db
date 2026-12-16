@@ -19413,7 +19413,7 @@ async function oosLogCsv() {
 function oosRows() {
   return _oos.items.flatMap(i => i.outlets.map(o => ({ ...o, sku: i.sku, name: i.name, category: i.category || 'Other', unit: i.unit })));
 }
-function oosSetView(v) { _oos.view = v; _oos.outlet = null; renderOosTrackerPage(); }
+function oosSetView(v) { if (_oos.pick?.size && v !== 'rista' && !confirm(`Discard ${_oos.pick.size} unsaved exclusion(s)?`)) return; if (v !== 'rista') _oos.pick = null; _oos.view = v; _oos.outlet = null; renderOosTrackerPage(); }
 const oosBtn = 'padding:5px 10px;border:1px solid #d1d5db;background:#fff;border-radius:6px;cursor:pointer;font-size:12px';
 const oosRed = 'padding:5px 10px;border:1px solid #fecaca;color:#b91c1c;background:#fff;border-radius:6px;cursor:pointer;font-size:12px';
 function oosCount(n, of) { const c = n ? '#DC2626' : '#059669', bg = n ? '#FEE2E2' : '#D1FAE5'; return `<span style="display:inline-block;min-width:44px;text-align:center;padding:4px 6px;border-radius:8px;background:${bg};color:${c};font-weight:800">${n}<span style="font-weight:500;font-size:11px"> ${of || 'out'}</span></span>`; }
@@ -19501,7 +19501,11 @@ function oosDraw() {
           <td><button onclick="oosReactivate('${sfEsc(r.sku)}','${sfEsc(r.store_code)}')" style="${oosBtn}">Reactivate</button></td></tr>`).join('')).join('') || '<tr><td colspan="5" style="color:var(--ink-3)">Nothing inactive</td></tr>'}</tbody></table>`;
   } else if (_oos.view === 'rista') {
     const st = _oos.rista?.stores || [];
-    html = `<div style="margin-bottom:10px"><b style="color:#DC2626">${st.reduce((s, x) => s + (x.out_count || 0), 0)}</b> items marked out of stock on Rista <span style="color:var(--ink-3)">· live, active items from Rista catalog, all channels${_oos.rista?.checked_at ? ' · ' + oosTime(_oos.rista.checked_at) : ''}</span></div>
+    const pick = _oos.pick || (_oos.pick = new Set());
+    html = (pick.size ? `<div style="position:sticky;top:0;z-index:2;display:flex;gap:8px;align-items:center;background:#FEF2F2;border:1px solid #fecaca;border-radius:8px;padding:8px 12px;margin-bottom:10px">
+      <b style="color:#b91c1c">${pick.size} item${pick.size > 1 ? 's' : ''} marked to exclude</b> <span style="color:var(--ink-3);font-size:12px">· all outlets</span>
+      <button onclick="oosSavePicks(this)" style="margin-left:auto;padding:6px 14px;border:none;background:#b91c1c;color:#fff;border-radius:6px;cursor:pointer;font-weight:700">Save</button>
+      <button onclick="_oos.pick.clear();oosDraw()" style="${oosBtn}">Clear</button></div>` : '') + `<div style="margin-bottom:10px"><b style="color:#DC2626">${st.reduce((s, x) => s + (x.out_count || 0), 0)}</b> items marked out of stock on Rista <span style="color:var(--ink-3)">· live, active items from Rista catalog, all channels${_oos.rista?.checked_at ? ' · ' + oosTime(_oos.rista.checked_at) : ''}</span></div>
       <table class="data-table" style="width:100%;font-size:13px"><thead><tr><th>Out</th><th>Outlet</th><th>Item</th><th>Channels</th><th></th></tr></thead><tbody>
       ${st.map(s => {
         const outs = s.items.filter(i => i.out);
@@ -19510,7 +19514,7 @@ function oosDraw() {
         return outs.map((i, k) => `<tr>${k === 0 ? `<td rowspan="${outs.length}">${oosCount(outs.length)}</td><td rowspan="${outs.length}" style="font-weight:600">${sfEsc(s.outlet_name)}</td>` : ''}
           <td>${sfEsc(i.name)} <span style="color:var(--ink-3);font-size:11px">${sfEsc(i.category || '')} · ${sfEsc(i.sku)}</span></td>
           <td>${Object.entries(i.channels).map(([ch, v]) => `<span style="display:inline-block;border-radius:4px;padding:1px 6px;margin:1px;font-size:11px;font-weight:700;background:${v === 'out' ? '#FEE2E2' : '#D1FAE5'};color:${v === 'out' ? '#DC2626' : '#059669'}">${sfEsc(ch)} ${v === 'out' ? 'OUT' : 'IN'}</span>`).join('')}</td>
-          <td><button onclick="oosCatActive('${sfEsc(i.sku)}',false,'Exclude ${sfEsc(i.name).replace(/'/g, '')} from Rista stock status at all outlets?')" style="${oosRed}">Exclude</button></td></tr>`).join('');
+          <td><label style="cursor:pointer;font-size:12px;white-space:nowrap;color:${pick.has(i.sku) ? '#b91c1c' : 'var(--ink-3)'}"><input type="checkbox" ${pick.has(i.sku) ? 'checked' : ''} onchange="oosPick('${sfEsc(i.sku)}',this.checked)"> Exclude</label></td></tr>`).join('');
       }).join('')}</tbody></table>`;
   } else {
     const rup = v => (v < 0 ? '-' : '') + '₹' + Math.abs(Math.round(v)).toLocaleString('en-IN');
@@ -19583,6 +19587,16 @@ async function oosImportMaster(inp) {
     alert('Imported. New items get their first stock check within 15 min.');
     renderOosTrackerPage();
   } catch (e) { alert('Import failed: ' + e.message); }
+}
+function oosPick(sku, on) { const p = _oos.pick || (_oos.pick = new Set()); on ? p.add(sku) : p.delete(sku); const y = window.scrollY; oosDraw(); window.scrollTo(0, y); }
+async function oosSavePicks(btn) {
+  const skus = [...(_oos.pick || [])]; if (!skus.length) return;
+  btn.disabled = true; btn.textContent = 'Saving…';
+  const res = await Promise.allSettled(skus.map(sku => sfFetch('/api/admin/oos/status-items/active', { method: 'POST', body: JSON.stringify({ sku, active: false }) })));
+  const failed = skus.filter((_, k) => res[k].status === 'rejected');
+  _oos.pick = new Set(failed);
+  if (failed.length) alert(`${skus.length - failed.length} excluded, ${failed.length} failed (still marked): ${failed.join(', ')}`);
+  renderOosTrackerPage();
 }
 async function oosReactivate(sku, store_code) {
   try { await sfFetch('/api/admin/oos/reactivate', { method: 'POST', body: JSON.stringify({ sku, store_code }) }); renderOosTrackerPage(); }
