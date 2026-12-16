@@ -11252,8 +11252,12 @@ async function clOpenResponses(submissionId, slot, by, time) {
 function clFullscreenImg(url) {
   const ov = document.createElement('div');
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:2000;display:flex;align-items:center;justify-content:center;cursor:pointer';
-  ov.innerHTML = `<img src="${_clEsc(url)}" style="max-width:95%;max-height:85vh;object-fit:contain;border-radius:8px">`;
-  ov.onclick = () => ov.remove();
+  // Drive files open in Drive's preview player so video answers play (photos render the same way)
+  const id = (String(url).match(/[?&]id=([\w-]+)/) || [])[1];
+  ov.innerHTML = id
+    ? `<iframe src="https://drive.google.com/file/d/${_clEsc(id)}/preview" allow="autoplay" style="width:min(95vw,900px);height:85vh;border:0;border-radius:8px;background:#000"></iframe>`
+    : `<img src="${_clEsc(url)}" style="max-width:95%;max-height:85vh;object-fit:contain;border-radius:8px">`;
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
   document.body.appendChild(ov);
 }
 
