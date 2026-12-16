@@ -19392,6 +19392,7 @@ async function renderOosTrackerPage() {
     if (_oos.view === 'rista') _oos.rista = await sfFetch('/api/admin/oos/rista-status');
     else if (_oos.view === 'log') _oos.log = (await sfFetch(`/api/admin/oos/log?days=${_oos.logDays || 7}`)).rows || [];
     else if (_oos.view === 'zero') _oos.za = (await sfFetch(`/api/admin/zero-audits?days=${_oos.zaDays}`)).audits || [];
+    else if (_oos.view === 'catexcl') _oos.catExcl = (await sfFetch('/api/admin/oos/status-items?active=false')).items || [];
     else _oos.items = (await sfFetch('/api/admin/oos/items')).items || [];
   } catch (e) { body.innerHTML = `<div style="padding:20px;color:#b91c1c">${sfEsc(e.message)}</div>`; return; }
   oosDraw();
@@ -19411,8 +19412,14 @@ function oosCount(n, of) { const c = n ? '#DC2626' : '#059669', bg = n ? '#FEE2E
 function oosDraw() {
   const body = document.getElementById('pageBody');
   const rows = oosRows(), tracked = rows.filter(r => r.status !== 'excluded'), excl = rows.filter(r => r.status === 'excluded');
-  const tabs = [['outlets', 'By outlet'], ['items', 'By item'], ['excluded', `Excluded${excl.length ? ` (${excl.length})` : ''}`], ['log', 'Raw log'], ['rista', 'Rista stock status'], ['zero', 'Zero audits']]
-    .map(([k, l]) => `<button onclick="oosSetView('${k}')" style="padding:7px 14px;border:1px solid ${_oos.view === k ? '#111' : '#d1d5db'};background:${_oos.view === k ? '#111' : '#fff'};color:${_oos.view === k ? '#fff' : '#111'};border-radius:8px;cursor:pointer;font-size:13px">${l}</button>`).join(' ');
+  // Main tabs → sub-views (first sub-view is the tab's default)
+  const groups = [['Inventory Status', [['outlets', 'By outlet'], ['items', 'By item'], ['log', 'Raw log']]],
+    ['Catalogue Status', [['rista', 'Rista stock status']]],
+    ['Excluded', [['catexcl', 'Catalogue'], ['excluded', 'Inventory']]],
+    ['Zero audits', [['zero', 'Zero audits']]]];
+  const cur = groups.find(g => g[1].some(([k]) => k === _oos.view)) || groups[0];
+  const tabs = groups.map(([l, subs]) => `<button onclick="oosSetView('${subs[0][0]}')" style="padding:7px 14px;border:1px solid ${cur[0] === l ? '#111' : '#d1d5db'};background:${cur[0] === l ? '#111' : '#fff'};color:${cur[0] === l ? '#fff' : '#111'};border-radius:8px;cursor:pointer;font-size:13px">${l}</button>`).join(' ')
+  const subRow = (cur[1].length > 1 ? `<div style="flex-basis:100%;display:flex;gap:4px;margin-top:4px">${cur[1].map(([k, l]) => `<button onclick="oosSetView('${k}')" style="padding:4px 12px;border:none;border-bottom:2px solid ${_oos.view === k ? '#111' : 'transparent'};background:none;cursor:pointer;font-size:13px;font-weight:${_oos.view === k ? 700 : 400}">${l}</button>`).join('')}</div>` : '');
   const last = rows.map(r => r.checked_at).filter(Boolean).sort().pop();
   let html = '';
   const dot = r => `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${r.status === 'out' ? '#DC2626' : r.status === 'ok' ? '#059669' : '#9CA3AF'};margin-right:6px"></span>`;
@@ -19465,6 +19472,12 @@ function oosDraw() {
       ${lg.map(r => `<tr><td>${sfEsc(r.item)}</td><td>${sfEsc(r.outlet)}</td><td>${oosTime(r.out_at)}</td>
         <td>${r.status === 'open' ? '<b style="color:#DC2626">still out</b>' : r.status === 'excluded' ? `<span style="color:var(--ink-3)">excluded ${oosTime(r.back_in_at)}</span>` : oosTime(r.back_in_at)}</td>
         <td>${oosDur(r.out_op_minutes)}</td></tr>`).join('') || '<tr><td colspan="5" style="color:var(--ink-3)">No stock-outs</td></tr>'}</tbody></table>`;
+  } else if (_oos.view === 'catexcl') {
+    const ce = _oos.catExcl || [];
+    html = `<div style="margin-bottom:8px;color:var(--ink-3)">${ce.length} catalogue items hidden from Rista stock status (all outlets)</div>
+      <table class="data-table" style="width:100%;font-size:13px"><thead><tr><th>Item</th><th>Category</th><th>SKU</th><th>Excluded</th><th></th></tr></thead><tbody>
+      ${ce.map(i => `<tr><td>${sfEsc(i.name)}</td><td style="color:var(--ink-3)">${sfEsc(i.category || '')}</td><td>${sfEsc(i.sku)}</td><td style="color:var(--ink-3)">${oosTime(i.updated_at)}</td>
+        <td><button onclick="oosCatActive('${sfEsc(i.sku)}',true)" style="${oosBtn}">Include</button></td></tr>`).join('') || '<tr><td colspan="5" style="color:var(--ink-3)">Nothing excluded</td></tr>'}</tbody></table>`;
   } else if (_oos.view === 'excluded') {
     html = `<table class="data-table" style="width:100%;font-size:13px"><thead><tr><th>Item</th><th>Outlet</th><th>Excluded</th><th></th></tr></thead><tbody>
       ${oosGroup(excl, r => r.sku).map(([sku, rs]) => `<tr><td colspan="3" style="background:#f3f4f6;font-weight:700">${sfEsc(rs[0].name)} · ${rs.length} outlet${rs.length > 1 ? 's' : ''}</td>
@@ -19474,14 +19487,15 @@ function oosDraw() {
   } else if (_oos.view === 'rista') {
     const st = _oos.rista?.stores || [];
     html = `<div style="margin-bottom:10px"><b style="color:#DC2626">${st.reduce((s, x) => s + (x.out_count || 0), 0)}</b> items marked out of stock on Rista <span style="color:var(--ink-3)">· live, active items from Rista catalog, all channels${_oos.rista?.checked_at ? ' · ' + oosTime(_oos.rista.checked_at) : ''}</span></div>
-      <table class="data-table" style="width:100%;font-size:13px"><thead><tr><th>Out</th><th>Outlet</th><th>Item</th><th>Channels</th></tr></thead><tbody>
+      <table class="data-table" style="width:100%;font-size:13px"><thead><tr><th>Out</th><th>Outlet</th><th>Item</th><th>Channels</th><th></th></tr></thead><tbody>
       ${st.map(s => {
         const outs = s.items.filter(i => i.out);
-        if (s.error) return `<tr><td>${'–'}</td><td style="font-weight:600">${sfEsc(s.outlet_name)}</td><td colspan="2" style="color:var(--ink-3)">Not available on Rista stock status</td></tr>`;
-        if (!outs.length) return `<tr><td>${oosCount(0)}</td><td style="font-weight:600">${sfEsc(s.outlet_name)}</td><td colspan="2" style="color:#059669">All ${s.items.length} menu items in stock</td></tr>`;
+        if (s.error) return `<tr><td>${'–'}</td><td style="font-weight:600">${sfEsc(s.outlet_name)}</td><td colspan="3" style="color:var(--ink-3)">Not available on Rista stock status</td></tr>`;
+        if (!outs.length) return `<tr><td>${oosCount(0)}</td><td style="font-weight:600">${sfEsc(s.outlet_name)}</td><td colspan="3" style="color:#059669">All ${s.items.length} menu items in stock</td></tr>`;
         return outs.map((i, k) => `<tr>${k === 0 ? `<td rowspan="${outs.length}">${oosCount(outs.length)}</td><td rowspan="${outs.length}" style="font-weight:600">${sfEsc(s.outlet_name)}</td>` : ''}
           <td>${sfEsc(i.name)} <span style="color:var(--ink-3);font-size:11px">${sfEsc(i.category || '')} · ${sfEsc(i.sku)}</span></td>
-          <td>${Object.entries(i.channels).map(([ch, v]) => `<span style="display:inline-block;border-radius:4px;padding:1px 6px;margin:1px;font-size:11px;font-weight:700;background:${v === 'out' ? '#FEE2E2' : '#D1FAE5'};color:${v === 'out' ? '#DC2626' : '#059669'}">${sfEsc(ch)} ${v === 'out' ? 'OUT' : 'IN'}</span>`).join('')}</td></tr>`).join('');
+          <td>${Object.entries(i.channels).map(([ch, v]) => `<span style="display:inline-block;border-radius:4px;padding:1px 6px;margin:1px;font-size:11px;font-weight:700;background:${v === 'out' ? '#FEE2E2' : '#D1FAE5'};color:${v === 'out' ? '#DC2626' : '#059669'}">${sfEsc(ch)} ${v === 'out' ? 'OUT' : 'IN'}</span>`).join('')}</td>
+          <td><button onclick="oosCatActive('${sfEsc(i.sku)}',false,'Exclude ${sfEsc(i.name).replace(/'/g, '')} from Rista stock status at all outlets?')" style="${oosRed}">Exclude</button></td></tr>`).join('');
       }).join('')}</tbody></table>`;
   } else {
     const rup = v => (v < 0 ? '-' : '') + '₹' + Math.abs(Math.round(v)).toLocaleString('en-IN');
@@ -19498,14 +19512,14 @@ function oosDraw() {
         <td rowspan="${a.items.length}" style="color:var(--ink-3)">${oosTime(a.audit_at)}<br>#${sfEsc(a.audit_no)}${a.status && a.status !== 'Final' ? ' · ' + sfEsc(a.status) : ''}<br><b style="color:${a.total_variance_value < 0 ? '#DC2626' : '#111'}">${rup(a.total_variance_value)}</b></td>` : ''}
         <td>${sfEsc(i.name)}</td><td>${oosQty(i.qty, i.unit)}</td><td style="color:${i.variance < 0 ? '#DC2626' : '#111'}">${oosQty(i.variance, i.unit)}</td><td>${rup(i.value)}</td></tr>`).join('')).join('') || '<tr><td colspan="7" style="color:var(--ink-3)">No zero audits in this period</td></tr>'}</tbody></table>`;
   }
-  const sub = ['rista', 'zero'].includes(_oos.view) ? '' : `<span style="color:var(--ink-3);font-size:13px">${last ? 'Updated ' + oosTime(last) + ' · every 15 min' : ''}</span>`;
-  const master = _oos.view === 'zero' ? '' : _oos.view === 'rista' ? `<span style="margin-left:auto;display:flex;gap:6px">
+  const sub = ['rista', 'zero', 'catexcl'].includes(_oos.view) ? '' : `<span style="color:var(--ink-3);font-size:13px">${last ? 'Updated ' + oosTime(last) + ' · every 15 min' : ''}</span>`;
+  const master = ['zero', 'catexcl'].includes(_oos.view) ? '' : _oos.view === 'rista' ? `<span style="margin-left:auto;display:flex;gap:6px">
     <button onclick="oosExportStatus()" style="${oosBtn}" title="All Rista catalog items with Active Yes/No">⬇ Export items</button>
     <label style="${oosBtn}" title="Edited items CSV: set ACTIVE to Yes/No">⬆ Import CSV<input type="file" accept=".csv,text/csv" onchange="oosImportStatus(this)" style="display:none"></label>
     <button onclick="oosSyncStatus(this)" style="${oosBtn}" title="Pull new items / names from Rista now (also runs nightly)">↻ Sync from Rista</button></span>` : `<span style="margin-left:auto;display:flex;gap:6px">
     <button onclick="oosExportMaster()" style="${oosBtn}" title="Items + sold-out thresholds being tracked">⬇ Export master list</button>
     <label style="${oosBtn}" title="Rista 'Item Stock Settings Multiple Branch' export, or an edited master list">⬆ Import CSV<input type="file" accept=".csv,text/csv" onchange="oosImportMaster(this)" style="display:none"></label></span>`;
-  body.innerHTML = `<div style="padding:20px;max-width:1300px"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:14px">${tabs} ${sub}${master}</div><div style="overflow-x:auto">${html}</div></div>${_oos.sheet ? oosSheetHtml() : ''}`;
+  body.innerHTML = `<div style="padding:20px;max-width:1300px"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:14px">${tabs} ${sub}${master}${subRow}</div><div style="overflow-x:auto">${html}</div></div>${_oos.sheet ? oosSheetHtml() : ''}`;
 }
 async function oosOpen(sku, sc) {
   const r = oosRows().find(x => x.sku === sku && x.store_code === sc); if (!r) return;
@@ -19554,6 +19568,11 @@ async function oosImportMaster(inp) {
     alert('Imported. New items get their first stock check within 15 min.');
     renderOosTrackerPage();
   } catch (e) { alert('Import failed: ' + e.message); }
+}
+async function oosCatActive(sku, active, ask) {
+  if (ask && !confirm(ask)) return;
+  try { await sfFetch('/api/admin/oos/status-items/active', { method: 'POST', body: JSON.stringify({ sku, active }) }); renderOosTrackerPage(); }
+  catch (e) { alert('Failed to update: ' + e.message); }
 }
 async function oosExportStatus() {
   try {
