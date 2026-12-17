@@ -16796,7 +16796,7 @@ function spScoresHtml() {
   const fmtD = s => new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
   const full = d.rows.filter(r => !r.is_new), fresh = d.rows.filter(r => r.is_new);
   const cnt = t => full.filter(r => r.tier === t).length;
-  const head = `<tr><th>Staff</th><th>Outlet</th><th title="Days worked in the window — only these count">Days worked</th><th>Orders</th><th title="Solo orders = only person on the shift">Solo %<br><span class="sp-note">errors / solo orders</span></th><th>Team %</th><th title="Cloud: average of solo % and team % · dine-in or no solo orders: pooled">Error %</th><th>Base</th><th title="Late sign-ins after the weekly ${cfg.late_allow_min}-min allowance">Late</th><th title="Missed checklists">Checklist</th><th title="Outlet-visit fines">Fines</th><th title="Strikes = late + missed checklists + fines">Strikes</th><th title="Worse of the error tier and the strike tier">Scored</th><th title="Held tier: new joinees D for the first 30 days, then the scored tier; after that every 30 days up one if scored better, down one if worse">Tier</th></tr>`;
+  const head = `<tr><th>Staff</th><th>Outlet</th><th title="Days worked in the window — only these count">Days worked</th><th>Orders</th><th title="Solo orders = only person on the shift">Solo %<br><span class="sp-note">errors / solo orders</span></th><th>Team %</th><th title="Cloud: average of solo % and team % · dine-in or no solo orders: pooled">Error %</th><th>Base</th><th title="Late sign-ins after the weekly ${cfg.late_allow_min}-min allowance">Late</th><th title="Missed checklists">Checklist</th><th title="Outlet-visit fines">Fines</th><th title="Strikes = late + missed checklists + fines">Strikes</th><th title="Worse of the error tier and the strike tier">Scored</th><th title="Tier on the last 30 days">Tier</th></tr>`;
   const row = r => `<tr>
     <td><b>${escHtml(r.name)}</b> <span class="sp-note">${escHtml(r.employee_id)}</span></td>
     <td>${escHtml(r.outlet)}</td><td>${r.days}</td>
@@ -16808,7 +16808,7 @@ function spScoresHtml() {
     <td>${r.late}</td><td>${r.checklist_missed ?? 0}</td><td>${r.fines ?? 0}</td>
     <td><b>${r.strikes}</b> <span class="sp-tier sp-t${r.strike_tier}" style="width:18px;height:18px;line-height:18px;font-size:11px">${r.strike_tier}</span></td>
     <td><span class="sp-tier sp-t${r.scored_tier}" style="width:22px;height:22px;line-height:22px;font-size:12px;opacity:.75">${r.scored_tier}</span></td>
-    <td title="${escHtml((r.tier_history || []).map(h => `${h.end}: scored ${h.scored}, ${h.from ? h.from + ' → ' : 'start '}${h.to}`).join('\n'))}"><span class="sp-tier sp-t${r.tier}" style="width:auto;min-width:26px;padding:0 4px">${r.tier}${r.is_new ? '*' : ''}</span><div class="sp-note">next check in ${r.next_check_in}d</div></td></tr>`;
+    <td title="${escHtml((r.tier_history || []).map(h => `${h.end}: scored ${h.scored}, ${h.from ? h.from + ' → ' : 'start '}${h.to}`).join('\n'))}"><span class="sp-tier sp-t${r.tier}" style="width:auto;min-width:26px;padding:0 4px">${r.tier}${r.is_new ? '*' : ''}</span></td></tr>`;
   const tierSec = (t, label) => {
     const rs = full.filter(r => r.tier === t);
     return `<div class="sp-sec"><div class="sp-h"><span class="sp-tier sp-t${t}">${t}</span> ${label} <span class="sp-note">${rs.length} staff</span></div>
@@ -16850,7 +16850,7 @@ function spScoresHtml() {
       <span>Error % = (low rated + IGCC) ÷ orders${_sp.seg === 'dinein' ? ', pooled' : _sp.seg === 'all' ? ' · cloud: average of solo % and team % · dine-in (RR/KOR): pooled' : ', average of solo % and team %'}</span>
       <span>Base: A &lt;${C[0]}% · B &lt;${C[1]}% · C &lt;${C[2]}% · D above</span>
       <span>Strikes: ${spStrikeText(cfg.strike_cuts)} · Tier = worse of the two</span>
-      <span>Tier moves every ${cfg.window_days} days: up one if scored better, down one if worse · new joinees D for their first ${cfg.window_days} days</span>
+      <span>Tier = score on the last ${cfg.window_days} days, same window for everyone</span>
       <button class="tm-btn ghost" style="margin-left:auto" onclick="spRender(document.getElementById('pageBody'))">↻ Refresh</button></div>
     <div class="sp-sum">
       ${['A', 'B', 'C', 'D'].map(t => `<div class="sp-card"><div class="l"><span class="sp-tier sp-t${t}" style="width:20px;height:20px;line-height:20px;font-size:12px">${t}</span> Tier ${t}</div><div class="n">${cnt(t)}</div></div>`).join('')}
@@ -16869,7 +16869,7 @@ function spScoresHtml() {
     ${tierSec('B', '')}
     ${tierSec('C', '')}
     ${tierSec('D', '')}
-    <div class="sp-sec"><div class="sp-h"><span class="sp-tier sp-tN">N</span> New staff <span class="sp-note">joined in the last ${cfg.window_days} days · held at D for the first month (Scored = data so far)</span></div>
+    <div class="sp-sec"><div class="sp-h"><span class="sp-tier sp-tN">N</span> New staff <span class="sp-note">joined in the last ${cfg.window_days} days · graded on data so far</span></div>
       ${fresh.length ? `<table class="sp-t">${head}${fresh.map(row).join('')}</table>` : '<div class="sp-note">No new staff.</div>'}</div>
     <div class="sp-note">Errors = low rated + IGCC on orders during their shifts. Solo = they were the only person on shift; team = everything else. Late = each late sign-in once the week's ${cfg.late_allow_min} minutes are used up (no daily grace). Strikes = late sign-ins + missed checklists + outlet-visit fines (applied or pending). Scored tier = the worse of the error tier and the strike tier. Hover a cell for the breakdown.</div>`;
 }
