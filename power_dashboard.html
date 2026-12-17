@@ -16670,7 +16670,7 @@ const SP_CSS = `<style>
   .sp-note{font-size:12px;color:var(--ink-3)}
 </style>`;
 const spPct = v => v == null ? '–' : v.toFixed(2) + '%';
-const spPenText = p => p.map((x, i) => `${x[0]}${p[i + 1] ? '–' + (p[i + 1][0] - 1) : '+'} → −${x[1]}`).join(' · ');
+const spStrikeText = k => `A 0–${k[0] - 1} · B ${k[0]}${k[1] - 1 > k[0] ? '–' + (k[1] - 1) : ''} · C ${k[1]}${k[2] - 1 > k[1] ? '–' + (k[2] - 1) : ''} · D ${k[2]}+`;
 async function spRender(body) {
   if (!_lsToken) { renderSigninLogin(body); return; }
   body.innerHTML = `${SP_CSS}<div class="sp-wrap">${spTabsHtml()}<div class="tm-empty">Calculating the last 30 days… (first load can take ~1 min)</div></div>`;
@@ -16796,7 +16796,7 @@ function spScoresHtml() {
   const fmtD = s => new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
   const full = d.rows.filter(r => !r.is_new), fresh = d.rows.filter(r => r.is_new);
   const cnt = t => full.filter(r => r.tier === t).length;
-  const head = `<tr><th>Staff</th><th>Outlet</th><th title="Days worked in the window — only these count">Days worked</th><th>Orders</th><th title="Solo orders = only person on the shift">Solo %<br><span class="sp-note">errors / solo orders</span></th><th>Team %</th><th title="Cloud: average of solo % and team % · dine-in or no solo orders: pooled">Error %</th><th>Base</th><th title="Late sign-ins after the weekly ${cfg.late_allow_min}-min allowance">Late</th><th title="Compliance deductions">Strikes</th><th title="Tier from this month (base − penalties)">Scored</th><th title="Held tier: new joinees D for the first 30 days, then the scored tier; after that every 30 days up one if scored better, down one if worse">Tier</th></tr>`;
+  const head = `<tr><th>Staff</th><th>Outlet</th><th title="Days worked in the window — only these count">Days worked</th><th>Orders</th><th title="Solo orders = only person on the shift">Solo %<br><span class="sp-note">errors / solo orders</span></th><th>Team %</th><th title="Cloud: average of solo % and team % · dine-in or no solo orders: pooled">Error %</th><th>Base</th><th title="Late sign-ins after the weekly ${cfg.late_allow_min}-min allowance">Late</th><th title="Missed checklists">Checklist</th><th title="Outlet-visit fines">Fines</th><th title="Strikes = late + missed checklists + fines">Strikes</th><th title="Worse of the error tier and the strike tier">Scored</th><th title="Held tier: new joinees D for the first 30 days, then the scored tier; after that every 30 days up one if scored better, down one if worse">Tier</th></tr>`;
   const row = r => `<tr>
     <td><b>${escHtml(r.name)}</b> <span class="sp-note">${escHtml(r.employee_id)}</span></td>
     <td>${escHtml(r.outlet)}</td><td>${r.days}</td>
@@ -16805,7 +16805,8 @@ function spScoresHtml() {
     <td title="${r.errors - r.solo_errors} errors">${spPct(r.team_pct)}</td>
     <td title="${r.low} low rated + ${r.igcc} IGCC"><b>${spPct(r.error_pct)}</b>${r.method === 'pooled' ? '<div class="sp-note">pooled</div>' : ''}</td>
     <td><span class="sp-tier sp-t${r.base_tier}" style="width:22px;height:22px;line-height:22px;font-size:12px">${r.base_tier}</span></td>
-    <td>${r.late}</td><td>${r.strikes}</td>
+    <td>${r.late}</td><td>${r.checklist_missed ?? 0}</td><td>${r.fines ?? 0}</td>
+    <td><b>${r.strikes}</b> <span class="sp-tier sp-t${r.strike_tier}" style="width:18px;height:18px;line-height:18px;font-size:11px">${r.strike_tier}</span></td>
     <td><span class="sp-tier sp-t${r.scored_tier}" style="width:22px;height:22px;line-height:22px;font-size:12px;opacity:.75">${r.scored_tier}</span></td>
     <td title="${escHtml((r.tier_history || []).map(h => `${h.end}: scored ${h.scored}, ${h.from ? h.from + ' → ' : 'start '}${h.to}`).join('\n'))}"><span class="sp-tier sp-t${r.tier}" style="width:auto;min-width:26px;padding:0 4px">${r.tier}${r.is_new ? '*' : ''}</span><div class="sp-note">next check in ${r.next_check_in}d</div></td></tr>`;
   const tierSec = (t, label) => {
@@ -16848,7 +16849,7 @@ function spScoresHtml() {
     <div class="sp-sub"><span>Last <b>${cfg.window_days} days</b> · <b>${fmtD(d.start)} – ${fmtD(d.end)}</b> · only days each person worked count</span>
       <span>Error % = (low rated + IGCC) ÷ orders${_sp.seg === 'dinein' ? ', pooled' : _sp.seg === 'all' ? ' · cloud: average of solo % and team % · dine-in (RR/KOR): pooled' : ', average of solo % and team %'}</span>
       <span>Base: A &lt;${C[0]}% · B &lt;${C[1]}% · C &lt;${C[2]}% · D above</span>
-      <span>Late / strikes each: ${spPenText(cfg.penalty)} tier</span>
+      <span>Strikes: ${spStrikeText(cfg.strike_cuts)} · Tier = worse of the two</span>
       <span>Tier moves every ${cfg.window_days} days: up one if scored better, down one if worse · new joinees D for their first ${cfg.window_days} days</span>
       <button class="tm-btn ghost" style="margin-left:auto" onclick="spRender(document.getElementById('pageBody'))">↻ Refresh</button></div>
     <div class="sp-sum">
@@ -16870,7 +16871,7 @@ function spScoresHtml() {
     ${tierSec('D', '')}
     <div class="sp-sec"><div class="sp-h"><span class="sp-tier sp-tN">N</span> New staff <span class="sp-note">joined in the last ${cfg.window_days} days · held at D for the first month (Scored = data so far)</span></div>
       ${fresh.length ? `<table class="sp-t">${head}${fresh.map(row).join('')}</table>` : '<div class="sp-note">No new staff.</div>'}</div>
-    <div class="sp-note">Errors = low rated + IGCC on orders during their shifts. Solo = they were the only person on shift; team = everything else. Late = each late sign-in once the week's ${cfg.late_allow_min} minutes are used up (no daily grace). Strikes = compliance deductions (applied or pending). Tier never goes below D. Hover a cell for the breakdown.</div>`;
+    <div class="sp-note">Errors = low rated + IGCC on orders during their shifts. Solo = they were the only person on shift; team = everything else. Late = each late sign-in once the week's ${cfg.late_allow_min} minutes are used up (no daily grace). Strikes = late sign-ins + missed checklists + outlet-visit fines (applied or pending). Scored tier = the worse of the error tier and the strike tier. Hover a cell for the breakdown.</div>`;
 }
 // ── 🧩 Skills: who can do what at an outlet (staff from its latest roster) ──
 const _sk = { outlet: 'RR', data: null, dirty: new Set() };
@@ -17016,16 +17017,18 @@ function spTeamsHtml(ot) {
       <b title="orders per hour">${t.orders_per_hour}/h</b></div>`).join('')}</div>`;
 }
 function spCfgHtml() {
-  const c = _sp.cfg.config, P = c.penalty;
+  const c = _sp.cfg.config, K = c.strike_cuts;
   return `<div class="sp-sec sp-cfg">
       <div class="sp-h">Base tier by error % (low rated + IGCC ÷ orders)</div>
       <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
         ${['A', 'B', 'C'].map((t, i) => `<label><span class="sp-tier sp-t${t}">${t}</span> below <input type="number" step="any" id="spcut-${i}" value="${c.cuts[i]}"> %</label>`).join('')}
         <label><span class="sp-tier sp-tD">D</span> above C</label>
       </div>
-      <div class="sp-h" style="margin-top:14px">Penalties (same for late sign-ins and strikes)</div>
-      <table class="sp-t" style="max-width:320px"><tr><th>From count</th><th>Tiers dropped</th></tr>
-        ${P.map((x, i) => `<tr><td><input type="number" id="spp-f-${i}" value="${x[0]}"></td><td><input type="number" id="spp-t-${i}" value="${x[1]}"></td></tr>`).join('')}</table>
+      <div class="sp-h" style="margin-top:14px">Strike tier (late + missed checklists + outlet-visit fines) · Tier = worse of the two</div>
+      <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
+        <label><span class="sp-tier sp-tA">A</span> below B</label>
+        ${['B', 'C', 'D'].map((t, i) => `<label><span class="sp-tier sp-t${t}">${t}</span> from <input type="number" id="spk-${i}" value="${K[i]}"> strikes</label>`).join('')}
+      </div>
       <div class="sp-h" style="margin-top:14px">Window</div>
       <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
         <label>Last <input type="number" id="sp-wd" value="${c.window_days}"> days</label>
@@ -17048,7 +17051,7 @@ function spCfgHtml() {
 function spResetCfg() {
   const D = _sp.cfg.defaults;
   D.cuts.forEach((v, i) => document.getElementById('spcut-' + i).value = v);
-  D.penalty.forEach((x, i) => { const f = document.getElementById('spp-f-' + i); if (f) { f.value = x[0]; document.getElementById('spp-t-' + i).value = x[1]; } });
+  D.strike_cuts.forEach((v, i) => document.getElementById('spk-' + i).value = v);
   document.getElementById('sp-wd').value = D.window_days; document.getElementById('sp-la').value = D.late_allow_min;
   'ABCD'.split('').forEach(t => { document.getElementById('spp-' + t).value = D.strength.points[t]; document.getElementById('sptp-' + t).value = D.strength.trainee_points[t]; });
   D.strength.bands.forEach((b, i) => { const o = document.getElementById('spb-o-' + i), n = document.getElementById('spb-n-' + i); if (o) { o.value = b[0]; n.value = b[1]; } });
@@ -17058,7 +17061,7 @@ async function spSaveCfg() {
   const num = id => parseFloat(document.getElementById(id).value);
   const cuts = [0, 1, 2].map(i => num('spcut-' + i));
   if (cuts.some(isNaN)) { document.getElementById('sp-msg').textContent = 'Fill every cutoff.'; return; }
-  const body = { cuts, penalty: _sp.cfg.config.penalty.map((_, i) => [num('spp-f-' + i), num('spp-t-' + i)]),
+  const body = { cuts, strike_cuts: [0, 1, 2].map(i => num('spk-' + i)),
     window_days: num('sp-wd'), late_allow_min: num('sp-la'),
     strength: { points: Object.fromEntries('ABCD'.split('').map(t => [t, num('spp-' + t)])), trainee_points: Object.fromEntries('ABCD'.split('').map(t => [t, num('sptp-' + t)])),
       bands: _sp.cfg.config.strength.bands.map((_, i) => [num('spb-o-' + i), num('spb-n-' + i)]) } };
