@@ -20958,7 +20958,7 @@ async function oaSaveAll() {
    Backend: /api/admin/rista-prices (rista_prices.py) → Rista /items/price + /catalog/sync.
    Prices live on price book + channel. Pick any number of each; a change is
    applied to every ticked price book × channel pair that exists in Rista. */
-const _rp = { tab: 'edit', branches: null, pbs: new Set(), chs: new Set(), items: [], edits: {}, q: '',
+const _rp = { tab: 'edit', open: new Set(), branches: null, pbs: new Set(), chs: new Set(), items: [], edits: {}, q: '',
               msg: '', review: false, result: null, history: [], probe: null, loadedKey: '', tks: [] };
 const rpLS = (k, v) => { try { if (v === undefined) return localStorage.getItem('rp_' + k) || ''; localStorage.setItem('rp_' + k, v); } catch (e) { return ''; } };
 
@@ -21126,10 +21126,15 @@ function rpEditHtml() {
     }).join('');
     const all = multi ? `<div style="${line};border-top:1px dashed var(--border);margin-top:2px"><span class="pc-muted">All channels</span><input class="ex-in" style="width:96px;text-align:right" type="number" min="0" step="0.01"
           data-sku="${pcEsc(i.sku)}" placeholder="₹ for all" title="Sets the same price on every channel above" oninput="rpEditAll(this)"><span style="width:44px"></span></div>` : '';
+    const open = !multi || any || _rp.open.has(i.sku);
+    const vals = tks.map(tk => +i.prices[rpKey(tk)]).filter(x => !isNaN(x)), lo = Math.min(...vals), hi = Math.max(...vals);
+    const sumTxt = vals.length ? `${tks.length} channel${tks.length === 1 ? '' : 's'} · <b>₹${lo === hi ? lo : lo + '–' + hi}</b>` : '—';
+    const hid = open ? '' : 'display:none';
     return `<tr${any ? ' style="background:var(--amber-dim)"' : ''}>
-      <td style="text-align:left">${pcEsc(i.name)}${i.variant ? ` <span class="pc-muted">(${pcEsc(i.variant)})</span>` : ''}${i.status === 'Inactive' ? ' <span class="pc-badge pc-b-failed">Inactive</span>' : ''}
+      <td style="text-align:left;vertical-align:top${multi ? ';cursor:pointer' : ''}"${multi ? ` onclick="rpToggle(this,'${pcEsc(i.sku)}')"` : ''}>${multi ? `<span class="rp-chev" style="display:inline-block;width:14px;transition:transform .15s;${open ? 'transform:rotate(90deg)' : ''}">▸</span>` : ''}${pcEsc(i.name)}${i.variant ? ` <span class="pc-muted">(${pcEsc(i.variant)})</span>` : ''}${i.status === 'Inactive' ? ' <span class="pc-badge pc-b-failed">Inactive</span>' : ''}
         <div class="pc-muted">${pcEsc(i.category)} · ${pcEsc(i.sku)}</div></td>
-      <td>${cur}</td><td>${nw}${all}</td></tr>`;
+      <td style="vertical-align:top">${multi ? `<div class="rp-sum" style="${line};${open ? 'display:none' : ''}">${sumTxt}</div>` : ''}<div class="rp-lines" style="${hid}">${cur}</div></td>
+      <td style="vertical-align:top"><div class="rp-lines" style="${hid}">${nw}</div>${all}</td></tr>`;
   }).join('');
   return picks + `
     ${stale ? '<div class="ex-banner">Selection changed since the menu was loaded. Press <b>Load menu</b> again before reviewing.</div>' : ''}
@@ -21171,6 +21176,13 @@ function rpEdit(el) {
 }
 
 // "all" box: copies its value into every line of that item
+function rpToggle(td, sku) {
+  const tr = td.closest('tr'), open = !_rp.open.has(sku);
+  if (open) _rp.open.add(sku); else _rp.open.delete(sku);
+  tr.querySelectorAll('.rp-lines').forEach(d => d.style.display = open ? '' : 'none');
+  tr.querySelectorAll('.rp-sum').forEach(d => d.style.display = open ? 'none' : '');
+  const c = tr.querySelector('.rp-chev'); if (c) c.style.transform = open ? 'rotate(90deg)' : '';
+}
 function rpEditAll(el) {
   el.closest('tr').querySelectorAll('input[data-k]').forEach(x => { x.value = el.value; rpEdit(x); });
 }
